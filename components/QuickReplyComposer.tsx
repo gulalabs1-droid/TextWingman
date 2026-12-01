@@ -453,13 +453,6 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           <p className="text-sm text-white/50">
             Short, playful or warm. Choose what you would actually send.
           </p>
-          <Link
-            href="/court?case=case-07#docket-heading"
-            onClick={() => track('culture_link_clicked', { source, from: 'social_landing', case_id: 'case-07' })}
-            className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-lime-200/90 hover:text-lime-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-200"
-          >
-            From the video: vote on &ldquo;what are we?&rdquo; <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
         </div>}
 
         {returningOutcome && (
@@ -543,7 +536,10 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               </button>
             </div>
           )}
-          <p id="message-privacy" className="mt-2 text-xs text-white/50">Remove names and numbers. We never connect to your inbox or send messages for you.</p>
+          <p id="message-privacy" className="mt-2 text-xs text-white/50">
+            Remove names and numbers. Your message is sent to OpenAI to generate replies. We never connect to your inbox or send messages for you.{' '}
+            <Link href="/privacy" className="underline underline-offset-2 hover:text-white/80">Privacy</Link>
+          </p>
 
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input
@@ -554,6 +550,13 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               onChange={handleUpload}
               className="hidden"
             />
+            <button
+              onClick={handlePasteSubmit}
+              disabled={generating || uploading}
+              className={`h-[52px] rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60 ${embedded ? `bg-white/[0.05] border border-white/[0.10] hover:bg-white/[0.10] text-white/80 font-semibold text-sm ${homeStyles.composerGenerate}` : 'bg-brand text-brand-ink text-[15px] font-black shadow-xl shadow-brand/30 ring-1 ring-white/10 hover:bg-brand-soft'}`}
+            >
+              {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing your replies...</> : <>Get 3 free replies <Zap className="h-4 w-4" /></>}
+            </button>
             <button
               onClick={() => {
                 track('screenshot_upload_clicked', { source });
@@ -567,13 +570,6 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               ) : (
                 <><Camera className="h-4 w-4" /> Upload a screenshot</>
               )}
-            </button>
-            <button
-              onClick={handlePasteSubmit}
-              disabled={generating || uploading}
-              className={`h-[52px] rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60 ${embedded ? `bg-white/[0.05] border border-white/[0.10] hover:bg-white/[0.10] text-white/80 font-semibold text-sm ${homeStyles.composerGenerate}` : 'bg-brand text-brand-ink text-[15px] font-black shadow-xl shadow-brand/30 ring-1 ring-white/10 hover:bg-brand-soft'}`}
-            >
-              {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing your replies...</> : <>Get 3 free replies <Zap className="h-4 w-4" /></>}
             </button>
           </div>
 
@@ -608,24 +604,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           )}
         </div>
 
-        {/* From the videos — taps into whatever brought them here */}
-        <div className="mb-6">
-          <p className="text-[10px] font-bold text-white/30 uppercase tracking-[0.16em] mb-2 px-1">{embedded ? 'From our videos' : 'From the videos'}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {videoExamples.map(ex => (
-              <button
-                key={ex.label}
-                onClick={() => showExample(ex, 'video_chip')}
-                disabled={generating || uploading}
-                className="rounded-2xl border border-brand/15 bg-brand/[0.04] px-3 py-2.5 text-left transition-all hover:border-brand/35 hover:bg-brand/[0.08] active:scale-[0.97] disabled:opacity-50"
-              >
-                <span className="block text-[13px] font-bold text-white/80">{ex.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {generating && <p role="status" className="mb-4 text-center text-sm text-white/65">Reading the context and writing three options. Your message stays here.</p>}
+        {generating && <p role="status" className="mb-4 text-center text-sm text-white/65">Reading the context and writing three options.</p>}
 
         {replies.length > 0 && (
           <section ref={resultsRef} tabIndex={-1} aria-label={isExample ? 'Example reply options' : 'Your reply options'} className="mb-6 scroll-mt-4 outline-none">
@@ -707,6 +686,23 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           </section>
         )}
 
+        {/* Keep discovery content after the result so it never interrupts the reply flow. */}
+        <div className="mb-6">
+          <p className="text-[10px] font-bold text-white/30 uppercase tracking-[0.16em] mb-2 px-1">{embedded ? 'From our videos' : 'From the videos'}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {videoExamples.map(ex => (
+              <button
+                key={ex.label}
+                onClick={() => showExample(ex, 'video_chip')}
+                disabled={generating || uploading}
+                className="rounded-2xl border border-brand/15 bg-brand/[0.04] px-3 py-2.5 text-left transition-all hover:border-brand/35 hover:bg-brand/[0.08] active:scale-[0.97] disabled:opacity-50"
+              >
+                <span className="block text-[13px] font-bold text-white/80">{ex.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Example chips — tap to prefill */}
         <div className="mb-6">
           <p className="text-[10px] font-bold text-white/30 uppercase tracking-[0.16em] mb-2 px-1">Try an example</p>
@@ -723,6 +719,14 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
             ))}
           </div>
         </div>
+
+        {!embedded && <Link
+          href="/court?case=case-07#docket-heading"
+          onClick={() => track('culture_link_clicked', { source, from: 'social_landing', case_id: 'case-07' })}
+          className="mb-6 inline-flex min-h-10 items-center gap-1.5 px-1 text-xs font-semibold text-lime-200/90 hover:text-lime-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-200"
+        >
+          Visit Wingman Court <ArrowRight className="h-3.5 w-3.5" />
+        </Link>}
 
         {/* Why this works — compact */}
         {!embedded && <div className="rounded-2xl border border-white/[0.06] bg-white/[0.025] p-4 mb-6">
