@@ -447,12 +447,13 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           <h1 className="text-[26px] sm:text-3xl font-black tracking-tight leading-[1.15]">
             Paste the text they sent.
             <span className="block text-brand">
-              Get 3 replies that sound like you.
+              Get 3 reply ideas you can make yours.
             </span>
           </h1>
           <p className="text-sm text-white/50">
             Short, playful or warm. Choose what you would actually send.
           </p>
+          <p className="text-xs font-semibold text-white/75">Free to try. No account or card needed.</p>
         </div>}
 
         {returningOutcome && (
@@ -482,7 +483,23 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               ))}
             </div>
           </fieldset>
-          <label htmlFor={embedded ? 'home-message' : 'social-message'} className="mb-2 block text-sm font-semibold text-white/80">What did they say?</label>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <label htmlFor={embedded ? 'home-message' : 'social-message'} className="text-sm font-semibold text-white/80">What did they say?</label>
+            {!hasFilled && !screenshot && replies.length === 0 && (
+              <button
+                type="button"
+                disabled={generating || uploading}
+                onClick={() => {
+                  setMsg('Hey, sorry I fell asleep. Can we talk later?');
+                  textPastedTracked.current = true;
+                  track('sample_text_prefilled', { source, from: embedded ? 'home_inline' : 'social_inline', example_id: 'late_reply' });
+                }}
+                className="min-h-10 text-xs font-semibold text-brand-soft underline-offset-4 hover:underline disabled:opacity-50"
+              >
+                Try a sample text
+              </button>
+            )}
+          </div>
           <textarea
             id={embedded ? 'home-message' : 'social-message'}
             ref={textareaRef}
@@ -573,8 +590,8 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
             </button>
           </div>
 
-          <p className="mt-2.5 text-[11px] text-white/30 text-center">
-            No account or card needed · {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours · You choose what to send
+          <p className="mt-2.5 text-[11px] text-white/60 text-center">
+            No account or card to try · {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours · Each reply use gives up to 3 ideas
           </p>
 
           {replyError && (

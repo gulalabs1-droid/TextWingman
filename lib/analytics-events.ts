@@ -6,6 +6,7 @@ const CLIENT_EVENT_ALIASES: Record<string, string> = {
   hero_demo_started: 'composer_start',
   app_prefill_loaded: 'composer_start',
   text_pasted: 'composer_start',
+  sample_text_prefilled: 'composer_start',
   example_clicked: 'example_click',
   screenshot_upload_started: 'screenshot_start',
   screenshot_upload_clicked: 'screenshot_start',
@@ -33,7 +34,7 @@ const CLIENT_EVENT_ALIASES: Record<string, string> = {
   pricing_viewed: 'pricing_view',
   checkout_viewed: 'checkout_view',
   checkout_started: 'checkout_start',
-  upgrade_clicked: 'checkout_start',
+  upgrade_clicked: 'upgrade_click',
   checkout_completed: 'checkout_complete',
   checkout_failed: 'checkout_error',
 };
