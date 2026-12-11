@@ -39,6 +39,7 @@ const BEACON_EVENTS = new Set([
   'pricing_view',
   'checkout_view',
   'checkout_start',
+  'upgrade_click',
   'checkout_complete',
   'checkout_error',
   'guide_cta_click',
