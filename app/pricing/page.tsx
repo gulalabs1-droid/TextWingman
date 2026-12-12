@@ -13,6 +13,8 @@ export default function PricingPage() {
   const [loading, setLoading] = useState<string | null>(null)
   const [user, setUser] = useState<{ email: string; id: string } | null>(null)
   const [isPro, setIsPro] = useState(false)
+  const [passEnd, setPassEnd] = useState('')
+  const [returning, setReturning] = useState(false)
   const [planType, setPlanType] = useState<string | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [planLoadFailed, setPlanLoadFailed] = useState(false)
@@ -23,6 +25,7 @@ export default function PricingPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    setReturning(params.get('pass') === 'return')
     setReturningForTrial(params.get('trial') === '1' && params.get('plan') === 'monthly')
     const requestedPlan = params.get('plan')
     setSelectedPlan(requestedPlan === 'monthly' || requestedPlan === 'annual' ? requestedPlan : null)
@@ -43,6 +46,7 @@ export default function PricingPage() {
         const data = await res.json()
         if (typeof data.isPro !== 'boolean') throw new Error('Invalid plan response')
         setIsPro(data.isPro)
+        if (data.passExpires) setPassEnd(new Date(data.passExpires).toLocaleString())
         
         const { data: sub } = await supabase
           .from('subscriptions')
@@ -63,7 +67,7 @@ export default function PricingPage() {
     })
   }, [supabase.auth, supabase])
 
-  const handleCheckout = async (plan: 'monthly' | 'weekly' | 'annual') => {
+  const handleCheckout = async (plan: 'monthly' | 'weekly' | 'annual' | 'weekend') => {
     const attribution = captureAttribution()
     const source = typeof attribution.utm_source === 'string' ? attribution.utm_source : 'direct'
     if (!user) {
@@ -194,8 +198,9 @@ export default function PricingPage() {
                   </li>
                 </ul>
                 <p className="text-white/30 text-xs mb-4">
-                  Plan: <span className="text-[#d3ff68] font-bold capitalize">{planType || 'Pro'}</span>
+                  Plan: <span className="text-[#d3ff68] font-bold capitalize">{passEnd ? 'Weekend Pass' : planType || 'Pro'}</span>
                 </p>
+                {passEnd && <p className="mb-4 text-sm text-white/80">Pro until {passEnd} (local time). No renewal. Then you return to Free.</p>}
                 <Link href="/app" className="block w-full py-3.5 bg-[#d3ff68] text-[#10180b] font-black text-sm rounded-xl hover:bg-[#e4ffad] transition-colors text-center">
                   Open Coach →
                 </Link>
@@ -227,7 +232,18 @@ export default function PricingPage() {
 
           {/* Pricing Cards */}
           {!isPro && (
-          <><h2 className="sr-only">Choose a plan</h2><div className="grid md:grid-cols-3 gap-5 w-full max-w-5xl mx-auto">
+          <><h2 className="sr-only">Choose a plan</h2>
+          <section className="mx-auto mb-8 flex w-full max-w-5xl flex-col gap-5 rounded-3xl border border-[#d3ff68]/50 bg-[#151e17] p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-2xl font-black text-white">Weekend Pass <span className="text-[#d3ff68]">$3.99 once</span></h3>
+              <p className="mt-2 text-sm text-white/80">72 hours of Pro starting at payment, any day of the week. No subscription. No renewal.</p>
+            </div>
+            {returning ? <p role="status">Pass not confirmed. Refresh or sign in with the account used at checkout before paying again.</p> :
+              <button disabled={!!loading} onClick={() => handleCheckout('weekend')} className="shrink-0 rounded-xl bg-[#d3ff68] px-6 py-4 text-sm font-black text-[#10180b] hover:bg-[#e4ffad] disabled:opacity-60">
+                {loading === 'weekend' ? 'Opening checkout...' : user ? 'Get 72 hours for $3.99' : 'Sign up for the pass'}
+              </button>}
+          </section>
+          <div className="grid md:grid-cols-3 gap-5 w-full max-w-5xl mx-auto">
             {/* Monthly Plan — lower-commitment first choice */}
             <div className="relative flex flex-col bg-[#263528] border border-[#a4c778] rounded-3xl p-7">
               {selectedPlan === 'monthly' && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#d3ff68] px-4 py-1.5 text-[10px] font-black tracking-wider text-[#10180b] whitespace-nowrap">SELECTED PLAN</span>}

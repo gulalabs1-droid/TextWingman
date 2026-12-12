@@ -224,7 +224,7 @@ export default function LoginPage() {
       <main className="relative w-full max-w-md space-y-5 rounded-3xl border border-[#c7f75c]/15 bg-[#151c16] p-6 shadow-2xl sm:p-8">
         {(step === 'email' || step === 'password') && redirectUrl && selectedPlan && (
           <p className="rounded-xl border border-[#c7f75c]/20 bg-[#c7f75c]/[0.07] p-3 text-center text-sm text-[#e0f4be]">
-            {isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
+            {selectedPlan === 'weekend' ? 'Review your $3.99 Weekend Pass after sign-in. 72 hours from payment, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
           </p>
         )}
 

@@ -193,7 +193,7 @@ export async function POST(req: Request) {
 
   if (user?.id && user.email) {
     await ensureAdminAccess(user.id, user.email);
-    const entitlement = await getUserTier(user.id, user.email);
+    const entitlement = await getUserTier(user.id, user.email, user.app_metadata);
     isPro = hasPro(entitlement.tier);
   }
 

@@ -8,6 +8,7 @@
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { isAdminEmail } from './isAdmin';
+import { readPass } from './weekend-pass';
 
 let supabase: SupabaseClient | null = null;
 
@@ -40,7 +41,8 @@ export interface Entitlement {
  * Get user's entitlement tier
  * Priority: admin/beta entitlements > stripe subscriptions > free
  */
-export async function getUserTier(userId: string, userEmail?: string): Promise<{
+export async function getUserTier(userId: string, userEmail?: string, metadata?: Record<string, unknown>): Promise<{
+  passExpires?: string;
   tier: Tier;
   source: Source;
   isAdmin: boolean;
@@ -61,7 +63,7 @@ export async function getUserTier(userId: string, userEmail?: string): Promise<{
       // Expired — delete it and fall through to subscription/free check
       await getSupabase().from('entitlements').delete().eq('user_id', userId);
     } else {
-      return {
+      if (entitlement.tier !== 'free') return {
         tier: entitlement.tier as Tier,
         source: entitlement.source as Source,
         isAdmin,
@@ -85,6 +87,10 @@ export async function getUserTier(userId: string, userEmail?: string): Promise<{
     };
   }
   
+  if (typeof metadata?.weekend_session === 'string' && Number(metadata.weekend_until) > Date.now()) {
+    const { expires } = await readPass(metadata.weekend_session, userId);
+    if (expires) return { tier: 'pro', source: 'stripe', isAdmin, passExpires: expires };
+  }
   // Default to free
   return {
     tier: 'free',

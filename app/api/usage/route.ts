@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
     let isBetaTester = false;
     let isAdmin = false;
     let tier = 'free';
+    let passExpires: string | undefined;
     
     let trialDaysLeft: number | null = null;
     let userName: string | null = null;
@@ -58,7 +59,8 @@ export async function GET(request: NextRequest) {
       await ensureAdminAccess(userId, user.email);
       
       // Get user's tier from entitlements system
-      const entitlement = await getUserTier(userId, user.email);
+      const entitlement = await getUserTier(userId, user.email, user.app_metadata);
+      passExpires = entitlement.passExpires;
       tier = entitlement.tier;
       isAdmin = entitlement.isAdmin;
       isPro = hasPro(entitlement.tier);
@@ -95,6 +97,7 @@ export async function GET(request: NextRequest) {
         canGenerate: true,
         resetHours: REPLY_USAGE_WINDOW_HOURS,
         isPro: true,
+        passExpires,
         isAdmin,
         tier,
         userId: userId,
@@ -182,7 +185,7 @@ export async function POST(request: NextRequest) {
       await ensureAdminAccess(userId, user.email);
       
       // Get user's tier
-      const entitlement = await getUserTier(userId, user.email);
+      const entitlement = await getUserTier(userId, user.email, user.app_metadata);
       isPro = hasPro(entitlement.tier);
       
       // If Pro/Elite, skip usage tracking entirely

@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     // Check Pro access via entitlements (covers admin, beta, and Stripe users)
     if (userId && user?.email) {
       await ensureAdminAccess(userId, user.email);
-      const entitlement = await getUserTier(userId, user.email);
+      const entitlement = await getUserTier(userId, user.email, user.app_metadata);
       
       if (hasPro(entitlement.tier)) {
         // Pro/Elite user - generate without limits
