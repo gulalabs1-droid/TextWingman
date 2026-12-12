@@ -31,6 +31,8 @@ Status: isolated feature branch, not a production release. Audit and work perfor
 - Imported social snapshots may contain default zero values where the original metric was unknown; a nullable import schema and official integrations remain outstanding. Platform impressions are not invented here.
 - Existing share links encode message content in their URL and the share-image feature intentionally exposes the shared text. Redacting analytics does not remove data already stored in logs, stop all server-side logging, or make a shared link private. Existing server-side error monitoring and historical analytics require a separate privacy review.
 - No live Stripe reconciliation, checkout completion, real-signup flow, attribution verification against production, actual model-quality scoring, performance budget or verified customer lift was completed in this branch.
+- Vercel lists the Supabase URL, service-role key, OpenAI key and Stripe key as applying to all environments. The preview may therefore use production services; do not submit real or test data there until isolated credentials and a separate test database are verified. No values were revealed or changed.
+- Vercel reports the account is using single-factor authentication and labels several sensitive keys as regular configuration variables rather than secrets. The account owner should enable two-factor authentication and review secret storage and rotation with a tested rollout plan. This observation alone does not establish that keys were publicly exposed.
 
 ## Remaining Work, In Priority Order
 
