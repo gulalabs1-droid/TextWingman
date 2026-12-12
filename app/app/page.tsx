@@ -2008,7 +2008,12 @@ export default function AppPage() {
                     size="sm" 
                     className="bg-white/10 border border-white/20 text-cream hover:bg-white/20 font-bold rounded-xl text-xs h-8"
                   >
-                    <Link href="/#pricing">Upgrade</Link>
+                    {usageCount >= usageLimit ? (
+                      <button type="button" onClick={() => {
+                        setUpgradeTrigger('free_limit');
+                        setShowPaywall(true);
+                      }}>See plans</button>
+                    ) : <Link href="/pricing?src=coach_usage">See plans</Link>}
                   </Button>
                 )}
                 {usageCount < usageLimit - 1 && (

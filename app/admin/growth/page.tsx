@@ -1,4 +1,5 @@
 'use client';
+import { PassSales } from '@/components/PassSales';
 
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
@@ -348,11 +349,12 @@ export default function GrowthCommandCenterPage() {
 
       <section className={panelClass()}>
         <div className="flex flex-col gap-1 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><DollarSign className="h-4 w-4 text-emerald-400" /><h2 className="text-sm font-bold text-white/85">Revenue Funnel Header</h2></div><p className="mt-1 text-xs text-white/35">External visitors -&gt; people with a reply -&gt; signups -&gt; paid users -&gt; estimated MRR. Paid users have a positive Stripe invoice; MRR uses list prices and excludes free trials, but not discounts or refunds.</p></div><span className="text-[10px] text-white/25">{data.range.days}d view</span></div>
+        <PassSales />
         <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-5">
           <MetricCard label="External visitors" value={displayNumber(current.externalVisitors)} sub={`${displayNumber(windows.d7.visitors)} in 7d`} color="text-blue-300" />
           <MetricCard label="People with a reply" value={displayNumber(current.replySuccesses)} sub={`${displayRate(data.revenue.rates.visitorToReply)} visitor -> reply`} color="text-fuchsia-300" />
           <MetricCard label="Signups" value={displayNumber(current.signups)} sub={`${displayRate(data.revenue.rates.visitorToSignup)} visitor -> signup`} color="text-amber-300" />
-          <MetricCard label="Paid users" value={displayNumber(current.paidUsers)} sub={`${displayRate(data.revenue.rates.signupToPaid)} selected-period signup -> paid`} color="text-emerald-300" />
+          <MetricCard label="Paid subscribers" value={displayNumber(current.paidUsers)} sub={`${displayRate(data.revenue.rates.signupToPaid)} selected-period signup -> paid`} color="text-emerald-300" />
           <MetricCard label="Est. MRR" value={displayMoney(current.mrr)} sub={`${displayMoney(current.mrr == null ? null : current.mrr * 12)} estimated ARR run-rate`} color="text-white" />
         </div>
         <div className="overflow-x-auto border-t border-white/[0.07]"><table className="w-full min-w-[680px] text-xs"><thead><tr className="text-[10px] uppercase tracking-wider text-white/30"><th className="px-5 py-3 text-left">Window</th><th className="px-3 py-3 text-right">Visitors</th><th className="px-3 py-3 text-right">People with reply</th><th className="px-3 py-3 text-right">Signups</th><th className="px-3 py-3 text-right">New paid</th><th className="px-5 py-3 text-right">vs prior 7d</th></tr></thead><tbody>

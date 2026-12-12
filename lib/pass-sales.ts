@@ -1,0 +1,38 @@
+import type Stripe from 'stripe';
+import { PASS_PRICE } from './weekend-pass';
+
+export function passSales(sessions: Stripe.Checkout.Session[]) {
+  const buyers = new Set<string>();
+  const seen = new Set<string>();
+  const groups = new Map<string, { label: string; starts: number; sales: number }>();
+  let sales = 0, excluded = 0, cents = 0;
+  for (const s of sessions) {
+    const uid = s.client_reference_id;
+    if (!s.livemode || s.mode !== 'payment' || s.metadata?.product !== 'weekend' ||
+        !uid || uid !== s.metadata.user_id || seen.has(s.id)) continue;
+    seen.add(s.id);
+    const source = s.metadata.utm_source || 'unattributed';
+    const label = [source, s.metadata.video_id || s.metadata.utm_content].filter(Boolean).join(' / ');
+    const row = groups.get(label) || { label, starts: 0, sales: 0 };
+    groups.set(label, row);
+    row.starts++;
+    if (s.payment_status !== 'paid') continue;
+    const pi = s.payment_intent;
+    const charge = pi && typeof pi !== 'string' && pi.latest_charge;
+    // Historical purchases count after access expires. Do not count reversed sales.
+    if (!charge || typeof charge === 'string' || !s.line_items) throw new Error('Missing Stripe payment details');
+    if (s.status !== 'complete' || s.amount_total !== 399 || s.currency !== 'usd' ||
+        s.line_items.data.length !== 1 || s.line_items.data[0].price?.id !== PASS_PRICE ||
+        !charge.paid || !charge.captured || charge.amount_captured !== 399 ||
+        charge.amount_refunded !== 0 || charge.disputed) {
+      excluded++;
+      continue;
+    }
+    buyers.add(uid);
+    cents += charge.amount_captured;
+    sales++;
+    row.sales++;
+  }
+  return { starts: seen.size, sales, buyers: buyers.size, cents, excluded,
+    sources: Array.from(groups.values()).sort((a,b) => b.sales - a.sales || b.starts - a.starts) };
+}
