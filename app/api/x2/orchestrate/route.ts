@@ -432,7 +432,7 @@ export async function POST(req: Request) {
   }
 
   await ensureAdminAccess(user.id, user.email || "");
-  const entitlement = await getUserTier(user.id, user.email || "");
+  const entitlement = await getUserTier(user.id, user.email || "", user.app_metadata);
   if (!hasPro(entitlement.tier)) {
     return NextResponse.json({ error: "X2 requires Pro access" }, { status: 403 });
   }

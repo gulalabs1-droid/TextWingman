@@ -209,6 +209,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       const data = await response.json();
       if (!response.ok) {
         setLimitReached(response.status === 429);
+        if (response.status === 429) track('free_limit_reached', { source, from: 'social_inline' });
         throw new Error(data.message || data.error || 'Could not generate replies. Please try again.');
       }
       const generationId = createReplyGenerationId();
@@ -363,7 +364,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
     }
     setReplyError('');
     setUploading(true);
-    track('screenshot_upload_clicked', { source, size: file.size });
+    track('screenshot_selected', { source, size: file.size });
     try {
       // Phone screenshots are often larger than the request limit, so downsize
       // first. If the browser cannot do that, send the original when it fits.
@@ -421,7 +422,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
   };
 
   const hasFilled = msg.trim().length > 0;
-  const stickyLabel = generating ? 'Writing your replies...' : hasFilled ? 'Get 3 free replies' : 'Paste or upload to start';
+  const stickyLabel = generating ? 'Writing your replies...' : hasFilled ? 'Get my replies' : 'Paste or upload to start';
   const Content = embedded ? 'div' : 'main';
 
   return (
@@ -508,7 +509,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               setMsg(e.target.value);
               if (e.target.value.trim().length > 0 && !textPastedTracked.current) {
                 textPastedTracked.current = true;
-                track('text_pasted', { source, length: e.target.value.length });
+                track('message_input_started', { source, length: e.target.value.length });
               }
             }}
             onKeyDown={(e) => {
@@ -572,7 +573,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               disabled={generating || uploading}
               className={`h-[52px] rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60 ${embedded ? `bg-white/[0.05] border border-white/[0.10] hover:bg-white/[0.10] text-white/80 font-semibold text-sm ${homeStyles.composerGenerate}` : 'bg-brand text-brand-ink text-[15px] font-black shadow-xl shadow-brand/30 ring-1 ring-white/10 hover:bg-brand-soft'}`}
             >
-              {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing your replies...</> : <>Get 3 free replies <Zap className="h-4 w-4" /></>}
+              {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing your replies...</> : <>Get my replies <Zap className="h-4 w-4" /></>}
             </button>
             <button
               onClick={() => {

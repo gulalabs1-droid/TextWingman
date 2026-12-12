@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { captureAttribution, getClientIdentity, persistAnalyticsEvent } from '@/lib/analytics';
+import { captureAttribution, getClientIdentity, persistAnalyticsEvent, trackReturnVisit } from '@/lib/analytics';
 
 export default function PageViewTracker() {
   const pathname = usePathname();
@@ -15,6 +15,7 @@ export default function PageViewTracker() {
     lastTracked.current = key;
 
     captureAttribution();
+    trackReturnVisit();
     getClientIdentity();
     // Do not lose a visit when someone navigates or backgrounds the tab quickly.
     persistAnalyticsEvent('page_view', {

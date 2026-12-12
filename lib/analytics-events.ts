@@ -6,6 +6,7 @@ const CLIENT_EVENT_ALIASES: Record<string, string> = {
   hero_demo_started: 'composer_start',
   app_prefill_loaded: 'composer_start',
   text_pasted: 'composer_start',
+  message_input_started: 'composer_start',
   sample_text_prefilled: 'composer_start',
   example_clicked: 'example_click',
   screenshot_upload_started: 'screenshot_start',
@@ -61,7 +62,8 @@ const CLIENT_EVENTS = new Set([
   'share_card_cta_click', 'sign_in_started', 'sign_in_completed',
   'guide_cta_click',
   'auth_code_sent', 'auth_code_failed', 'onboarding_started',
-  'onboarding_completed', 'first_run_start',
+  'onboarding_completed', 'first_run_start', 'screenshot_selected',
+  'free_limit_reached', 'return_visit',
 ]);
 
 const CLIENT_ONLY_OUTCOMES: Record<string, string> = {

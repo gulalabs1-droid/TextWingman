@@ -14,7 +14,7 @@ const faqs = [
   { question: 'Will it know what the other person means?', answer: 'It can suggest possibilities from the context you provide, not read minds. Replies are drafts, not guarantees of a response or a date.' },
   { question: 'How is this different from a general chatbot?', answer: 'Text Wingman puts the conversation, three reply options, editing and saved threads in one focused texting workspace.' },
   { question: 'What happens when I create an account?', answer: 'A free account lets you keep the conversation and return when they answer. Pro is optional and is not required to try your first replies.' },
-  { question: 'What does Pro cost?', answer: `Pro Monthly is ${PLAN_PRICES.monthly.displayAmount} per month. Pro Annual is ${PLAN_PRICES.annual.displayAmount} billed yearly. Review your selected plan before confirming in checkout.` },
+  { question: 'What does Pro cost?', answer: `A Weekend Pass is $3.99 once for 72 hours from payment, with no renewal. Pro Monthly is ${PLAN_PRICES.monthly.displayAmount} per month. Pro Annual is ${PLAN_PRICES.annual.displayAmount} billed yearly. Review your selected plan before confirming in checkout.` },
 ];
 
 const softwareSchema = {
@@ -23,6 +23,7 @@ const softwareSchema = {
   description: 'Paste a text or upload a conversation screenshot. Compare three reply drafts, edit one and copy it. Try free without an account or card.',
   offers: [
     { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: `${FREE_REPLY_LIMIT} free uses per ${REPLY_USAGE_WINDOW_HOURS} hours` },
+    { '@type': 'Offer', price: '3.99', priceCurrency: 'USD', description: 'Weekend Pass: 72 hours, no renewal' },
     { '@type': 'Offer', price: String(PLAN_PRICES.monthly.amount), priceCurrency: 'USD', description: 'Pro billed monthly' },
     { '@type': 'Offer', price: String(PLAN_PRICES.annual.amount), priceCurrency: 'USD', description: 'Pro billed annually' },
   ],
@@ -48,7 +49,7 @@ export default function HomePage() {
       <section className={styles.hero}><div className={`${styles.wrap} ${styles.heroGrid}`}>
         <div className={styles.heroIntro}><div className={styles.tag}><span /> THE INTERNET&apos;S TEXTING WINGMAN</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
-          <p className={styles.heroCopy}>Caught staring at that message? Drop it in. Get three reply ideas you can make sound like <strong>you</strong>, not a robot. Then get back to your life.</p>
+          <p className={styles.heroCopy}>Paste their message or upload a screenshot. Get three reply ideas you can make sound like <strong>you</strong>.</p>
           <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try the reply studio <ArrowUpRight size={17} /></a><a className={`${styles.button} ${styles.buttonOutline}`} href="#shows">Enter the group chat <ArrowDownRight size={17} /></a></div>
           <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</span><span><Check size={15} /> 3 reply options per generation</span><span><Check size={15} /> No signup to try</span></div>
         </div>
@@ -73,7 +74,7 @@ export default function HomePage() {
         ].map(step => <article className={styles.step} key={step.n}><span>{step.n}</span><div className={styles.stepIcon}>{step.icon}</div><h3>{step.title}</h3><p>{step.text}</p></article>)}</div>
       </div></section>
       <section className={styles.section} id="pricing"><div className={`${styles.wrap} ${styles.pricing}`}><div><p className={styles.eyebrow}>03 / UPGRADE YOUR CONVERSATIONS</p><h2 className={styles.sectionTitle}>THE FREE VERSION HELPS.<br /><em>PRO STAYS READY.</em></h2><p className={styles.pricingText}>Start free. Upgrade when Text Wingman becomes your go-to for first messages, difficult replies, and keeping conversations moving. Use what makes sense for you.</p><a href="#studio" className={`${styles.button} ${styles.buttonOutline}`}>Start with the free version <ArrowUpRight size={16} /></a></div>
-        <div className={styles.priceCard}><div className={styles.priceTop}><strong>TEXT WINGMAN PRO ✳</strong><span>FOR THE REGULARS</span></div><div className={styles.price}>{PLAN_PRICES.monthly.displayAmount}<small>/mo</small></div><p className={styles.priceCaption}>Billed monthly. Cancel renewal anytime.</p><ul>{['Unlimited replies and Coach Mode', 'Saved conversation history', 'Openers, decodes and follow-up ideas', 'You review and send every reply'].map(item => <li key={item}><Check size={14} /> {item}</li>)}</ul><Link href="/pricing?plan=monthly" className={styles.priceButton}>Explore Pro plans <ArrowRight size={17} /></Link><p className={styles.priceMini}>Annual plan available for {PLAN_PRICES.annual.displayAmount}/year. Review all terms before checkout.</p></div>
+        <div className={styles.priceCard}><div className={styles.priceTop}><strong>TEXT WINGMAN PRO ✳</strong><span>FOR THE REGULARS</span></div><div className={styles.price}>{PLAN_PRICES.monthly.displayAmount}<small>/mo</small></div><p className={styles.priceCaption}>Billed monthly. Cancel renewal anytime.</p><ul>{['Unlimited replies and Coach Mode', 'Saved conversation history', 'Openers, decodes and follow-up ideas', 'You review and send every reply'].map(item => <li key={item}><Check size={14} /> {item}</li>)}</ul><Link href="/pricing?plan=monthly" className={styles.priceButton}>Explore Pro plans <ArrowRight size={17} /></Link><p className={styles.priceMini}><Link href="/pricing?plan=weekend">Weekend Pass: $3.99 once for 72 hours. No renewal.</Link><br />Annual plan available for {PLAN_PRICES.annual.displayAmount}/year. Review all terms before checkout.</p></div>
       </div></section>
       <section className={styles.faqSection}><div className={styles.wrap}><p className={styles.eyebrow}>04 / GOOD TO KNOW</p><h2 className={styles.faqTitle}>BEFORE YOU PASTE.</h2><div className={styles.faqList}>{faqs.map(faq => <details key={faq.question}><summary>{faq.question}<span>+</span></summary><p>{faq.answer}</p></details>)}</div></div></section>
     </main>

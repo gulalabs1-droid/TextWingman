@@ -8,12 +8,19 @@ import { guardedCheckout, type CheckoutAttempt, type CheckoutPlan } from '@/lib/
 import { checkoutGuardStore } from '@/lib/checkout-store';
 import { enforceSecurityRateLimit } from '@/lib/security-rate-limit';
 import { randomUUID } from 'node:crypto';
+import { sanitizeAttribution } from '@/lib/analytics-privacy';
+import { PASS_PRICE, PASS_DURATION, readPass } from '@/lib/weekend-pass';
+import { getUserTier, hasPro } from '@/lib/entitlements';
 
 export async function POST(request: NextRequest) {
+  // Preview currently shares production services, including checkout locks.
+  if (process.env.VERCEL_ENV === 'preview') {
+    return NextResponse.json({ error: 'Checkout is disabled in preview.' }, { status: 503 });
+  }
   try {
     const { plan, trial, analytics } = await request.json();
 
-    if (!plan || !['monthly', 'weekly', 'annual'].includes(plan)) {
+    if (!plan || !['monthly', 'weekly', 'annual', 'weekend'].includes(plan)) {
       return NextResponse.json(
         { error: 'Invalid plan' },
         { status: 400 }
@@ -51,10 +58,8 @@ export async function POST(request: NextRequest) {
     const userId = user.id;
     const userEmail = user.email || '';
 
-    const checkoutPlan = plan as CheckoutPlan;
-    const planConfig = PRICING[checkoutPlan];
     const trackingMetadata: Record<string, string> = {};
-    const attribution = analytics?.attribution;
+    const attribution = sanitizeAttribution(analytics?.attribution);
     if (attribution && typeof attribution === 'object' && !Array.isArray(attribution)) {
       for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'video_id', 'src', 'culture_origin']) {
         const value = attribution[key];
@@ -68,6 +73,53 @@ export async function POST(request: NextRequest) {
     const { data: records, error: billingError } = await db.from('subscriptions')
       .select('status,stripe_subscription_id,stripe_customer_id').eq('user_id', userId);
     if (billingError) throw billingError;
+
+    const previous = user.app_metadata?.weekend_session;
+    const conflict = (error: string) => NextResponse.json({ error }, { status: 409 });
+    if (previous && Number(user.app_metadata.weekend_until) > Date.now()) {
+      const { session, expires } = await readPass(previous, userId);
+      if (expires) return conflict('Your Weekend Pass is already active.');
+      if (session.status === 'open' && plan === 'weekend' && session.url) {
+        return NextResponse.json({ url: session.url });
+      }
+      if (session.status === 'open' && plan !== 'weekend') {
+        // Stripe rejects expiry if payment completed concurrently. Never proceed in that case.
+        await stripe.checkout.sessions.expire(session.id);
+      } else if (session.status !== 'expired' && session.status !== 'complete')
+        return conflict('Your Weekend Pass checkout is still open.');
+      if (session.status === 'complete' && session.payment_status !== 'paid')
+        return conflict('Your payment is processing. Please do not pay again.');
+    }
+
+    if (plan === 'weekend') {
+      if (process.env.VERCEL_ENV !== 'production') return conflict('Pass checkout is only available on the live site.');
+      const access = await getUserTier(userId, userEmail);
+      if (hasPro(access.tier) || access.isAdmin) return conflict('You already have Pro access.');
+      const blocker = await findCheckoutBlocker({
+        stripe, userId, email: userEmail, records: records || [],
+        knownPriceIds: new Set(Object.values(PRICING).map(value => value.priceId)),
+      });
+      if (blocker) return conflict('Check your existing billing or open checkout before buying a pass.');
+      const session = await stripe.checkout.sessions.create({
+        mode: 'payment', payment_method_types: ['card'],
+        line_items: [{ price: PASS_PRICE, quantity: 1 }],
+        client_reference_id: userId, customer_email: userEmail,
+        metadata: { ...trackingMetadata, user_id: userId, product: 'weekend' },
+        success_url: SITE_URL + '/pricing?pass=return',
+        cancel_url: SITE_URL + '/pricing?plan=weekend',
+      }, { idempotencyKey: 'weekend-' + userId + '-' + (previous || 'first') });
+      if (!session.livemode || session.amount_total !== 399 || session.currency !== 'usd' || !session.url)
+        throw new Error('Unexpected Weekend Pass checkout');
+      // Persist only a lookup pointer before releasing the URL. Stripe remains authoritative.
+      const { data, error } = await db.auth.admin.updateUserById(userId, {
+        app_metadata: { weekend_session: session.id, weekend_until: session.expires_at * 1000 + PASS_DURATION },
+      });
+      if (error || data.user?.app_metadata.weekend_session !== session.id)
+        throw new Error('Could not attach Weekend Pass checkout');
+      return NextResponse.json({ url: session.url });
+    }
+    const checkoutPlan = plan as CheckoutPlan;
+    const planConfig = PRICING[checkoutPlan];
 
     const candidate = (): CheckoutAttempt => {
       const attemptId = randomUUID();

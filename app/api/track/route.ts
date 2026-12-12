@@ -4,6 +4,7 @@ import { createClient as createServerClient } from '@/lib/supabase/server';
 import { isAllowedEventName, normalizeClientEventName } from '@/lib/analytics-events';
 import { getRequestIdentity } from '@/lib/request-identity';
 import { enforceSecurityRateLimit } from '@/lib/security-rate-limit';
+import { analyticsPage, analyticsReferrer, analyticsToken, sanitizeAnalyticsProps, sanitizeAttribution, sanitizeFirstTouch } from '@/lib/analytics-privacy';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,19 +19,6 @@ const clamp = (value: unknown, max: number): string | null => {
   const trimmed = value.trim();
   return trimmed ? trimmed.slice(0, max) : null;
 };
-
-function safeProps(value: unknown): Record<string, string | number | boolean | null> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const result: Record<string, string | number | boolean | null> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>).slice(0, 50)) {
-    const safeKey = key.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 64);
-    if (!safeKey) continue;
-    if (typeof raw === 'string') result[safeKey] = raw.slice(0, 256);
-    else if (typeof raw === 'number' && Number.isFinite(raw)) result[safeKey] = raw;
-    else if (typeof raw === 'boolean' || raw === null) result[safeKey] = raw;
-  }
-  return result;
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -47,24 +35,15 @@ export async function POST(request: NextRequest) {
     const limited = await enforceSecurityRateLimit(request, 'analytics', 300, 60);
     if (limited) return limited;
     const event = rawEvent ? normalizeClientEventName(rawEvent) : 'page_view';
-    const safePage = clamp(input.page, 512) || '/';
-    const safeReferrer = clamp(input.referrer, 512);
-    const safeScreen = clamp(input.screen, 32);
-    const safeTitle = clamp(input.title, 256);
-    const visitorId = clamp(input.visitorId, 128);
-    const sessionId = clamp(input.sessionId, 128);
-    const creativeId = clamp(input.creativeId, 128);
-
-    const allowedUtm = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'src', 'via', 'video_id', 'culture_origin'];
-    let safeUtm: Record<string, string> | undefined;
-    if (input.utm && typeof input.utm === 'object' && !Array.isArray(input.utm)) {
-      const entries: [string, string][] = [];
-      for (const key of allowedUtm) {
-        const value = clamp((input.utm as Record<string, unknown>)[key], 128);
-        if (value) entries.push([key, value]);
-      }
-      if (entries.length) safeUtm = Object.fromEntries(entries);
-    }
+    const safePage = analyticsPage(input.page);
+    const safeReferrer = analyticsReferrer(input.referrer);
+    const screen = clamp(input.screen, 32);
+    const safeScreen = screen && /^\d{2,5}x\d{2,5}$/.test(screen) ? screen : null;
+    const visitorId = analyticsToken(input.visitorId);
+    const sessionId = analyticsToken(input.sessionId);
+    const creativeId = analyticsToken(input.creativeId);
+    const safeUtm = sanitizeAttribution(input.utm);
+    const firstTouch = sanitizeFirstTouch(input.firstTouch);
 
     const db = getSupabaseAdmin();
     if (!db) return NextResponse.json({ ok: false }, { status: 503 });
@@ -96,7 +75,6 @@ export async function POST(request: NextRequest) {
 
     const metadata = {
       page: safePage,
-      title: safeTitle,
       referrer: safeReferrer,
       screen: safeScreen,
       device,
@@ -108,11 +86,12 @@ export async function POST(request: NextRequest) {
       lang: identity.language.split(',')[0] || null,
       event,
       ...(rawEvent && rawEvent !== event ? { original_event: rawEvent } : {}),
-      ...(visitorId || identity.visitorId ? { visitor_id: visitorId || identity.visitorId } : {}),
-      ...(sessionId || identity.sessionId ? { session_id: sessionId || identity.sessionId } : {}),
+      ...(visitorId || analyticsToken(identity.visitorId) ? { visitor_id: visitorId || analyticsToken(identity.visitorId) } : {}),
+      ...(sessionId || analyticsToken(identity.sessionId) ? { session_id: sessionId || analyticsToken(identity.sessionId) } : {}),
       ...(creativeId ? { creative_id: creativeId } : {}),
-      ...(safeUtm ? { utm: safeUtm } : {}),
-      props: safeProps(input.props),
+      ...(Object.keys(safeUtm).length ? { utm: safeUtm } : {}),
+      ...(firstTouch ? { first_touch: firstTouch } : {}),
+      props: sanitizeAnalyticsProps(input.props),
     };
 
     const { error: insertError } = await db.from('usage_logs').insert({

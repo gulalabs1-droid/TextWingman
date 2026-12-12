@@ -3,21 +3,22 @@
 
 import { track as vercelTrack } from '@vercel/analytics';
 import { normalizeEventName, type Primitive } from '@/lib/analytics-events';
+import {
+  ATTRIBUTION_KEYS,
+  analyticsPage,
+  analyticsReferrer,
+  isRecentAttribution,
+  sanitizeAnalyticsProps,
+  sanitizeAttribution,
+  sanitizeFirstTouch,
+} from '@/lib/analytics-privacy';
 
 export type Props = Record<string, Primitive | undefined>;
 
-const UTM_KEYS = [
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'utm_content',
-  'utm_term',
-  'video_id',
-  'src',
-  'culture_origin',
-] as const;
+const UTM_KEYS = ATTRIBUTION_KEYS;
 
 const STORAGE_KEY = 'tw_attribution';
+const FIRST_TOUCH_STORAGE_KEY = 'tw_first_touch';
 const VISITOR_STORAGE_KEY = 'tw_visitor_id';
 const SESSION_STORAGE_KEY = 'tw_session_id';
 const VISITOR_COOKIE = 'tw_vid';
@@ -43,16 +44,21 @@ const BEACON_EVENTS = new Set([
   'checkout_complete',
   'checkout_error',
   'guide_cta_click',
+  'return_visit',
+  'free_limit_reached',
+  'screenshot_selected',
 ]);
 
 let memoryVisitorId: string | null = null;
 let memorySessionId: string | null = null;
 let memoryAttribution: Props = {};
+let memoryFirstTouch: Record<string, string> | null = null;
 
 export function mergeAttribution(existing: Props, captured: Props): Props {
   // A new campaign must not inherit a previous video's ID or CTA attribution.
   const base = captured.utm_source || captured.src ? {} : existing;
-  return { ...base, ...captured, first_seen: existing.first_seen || new Date().toISOString() };
+  const now = new Date().toISOString();
+  return { ...base, ...captured, first_seen: existing.first_seen || now, last_seen: now };
 }
 
 function makeId(prefix: string): string {
@@ -114,17 +120,23 @@ export function captureAttribution(): Props {
   if (typeof window === 'undefined') return {};
   try {
     const url = new URL(window.location.href);
-    const captured: Props = {};
-    let changed = false;
+    const params: Record<string, string> = {};
     for (const key of UTM_KEYS) {
       const value = url.searchParams.get(key);
-      if (value && (key !== 'culture_origin' || /^(court(?:_case-\d{2})?|dont_send_[a-z0-9-]+|after_dark_[a-z0-9-]+)$/.test(value))) {
-        captured[key] = value.slice(0, 128);
-        changed = true;
-      }
+      if (value) params[key] = value;
+    }
+    const captured = sanitizeAttribution(params);
+    if (!readFirstTouch()) {
+      memoryFirstTouch = sanitizeFirstTouch({
+        ...captured,
+        landing_page: url.pathname,
+        referrer: document.referrer,
+        observed_at: new Date().toISOString(),
+      });
+      try { localStorage.setItem(FIRST_TOUCH_STORAGE_KEY, JSON.stringify(memoryFirstTouch)); } catch {}
     }
     const existing = readAttribution();
-    if (changed) {
+    if (Object.keys(captured).length) {
       const merged = mergeAttribution(existing, captured);
       memoryAttribution = merged;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
@@ -140,9 +152,47 @@ export function readAttribution(): Props {
   if (typeof window === 'undefined') return {};
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : memoryAttribution;
+    const stored = raw ? JSON.parse(raw) : memoryAttribution;
+    if (!isRecentAttribution(stored?.last_seen || stored?.first_seen)) {
+      localStorage.removeItem(STORAGE_KEY);
+      memoryAttribution = {};
+      return {};
+    }
+    const firstSeen = typeof stored?.first_seen === 'string' && Number.isFinite(Date.parse(stored.first_seen))
+      ? stored.first_seen : undefined;
+    const lastSeen = typeof stored?.last_seen === 'string' ? stored.last_seen : firstSeen;
+    return { ...sanitizeAttribution(stored), ...(firstSeen ? { first_seen: firstSeen } : {}), ...(lastSeen ? { last_seen: lastSeen } : {}) };
   } catch {
     return memoryAttribution;
+  }
+}
+
+/** First touch is first observed after this feature ships, not reconstructed history. */
+export function readFirstTouch(): Record<string, string> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(FIRST_TOUCH_STORAGE_KEY);
+    const firstTouch = raw ? sanitizeFirstTouch(JSON.parse(raw)) : memoryFirstTouch;
+    if (!firstTouch || !isRecentAttribution(firstTouch.observed_at)) {
+      localStorage.removeItem(FIRST_TOUCH_STORAGE_KEY);
+      memoryFirstTouch = null;
+      return null;
+    }
+    return firstTouch;
+  } catch {
+    return memoryFirstTouch;
+  }
+}
+
+/** A returning browser is observed once per new tab session, when storage is available. */
+export function trackReturnVisit(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (sessionStorage.getItem('tw_return_checked')) return;
+    sessionStorage.setItem('tw_return_checked', '1');
+    if (localStorage.getItem(VISITOR_STORAGE_KEY)) track('return_visit', { from: 'new_browser_session' });
+  } catch {
+    // Do not guess when storage is unavailable.
   }
 }
 
@@ -152,6 +202,7 @@ export type AnalyticsContext = {
   page: string;
   referrer: string | null;
   attribution: Props;
+  firstTouch?: Record<string, string> | null;
 };
 
 /** Include first-party identity and attribution in server-side product calls. */
@@ -163,19 +214,11 @@ export function getAnalyticsContext(): AnalyticsContext {
   return {
     visitorId: identity.visitorId,
     sessionId: identity.sessionId,
-    page: window.location.pathname,
-    referrer: document.referrer || null,
+    page: analyticsPage(window.location.pathname),
+    referrer: analyticsReferrer(document.referrer),
     attribution: captureAttribution(),
+    firstTouch: readFirstTouch(),
   };
-}
-
-function cleanProps(payload: Props): Record<string, Primitive> {
-  const clean: Record<string, Primitive> = {};
-  for (const [key, value] of Object.entries(payload)) {
-    if (value === undefined) continue;
-    clean[key] = typeof value === 'string' ? value.slice(0, 256) : value;
-  }
-  return clean;
 }
 
 /** Persist a canonical event to the first-party analytics endpoint. */
@@ -184,14 +227,14 @@ export function persistAnalyticsEvent(event: string, props: Props = {}) {
   try {
     const attribution = captureAttribution();
     const identity = getClientIdentity();
-    const payload = cleanProps({ ...attribution, ...props });
+    const payload = sanitizeAnalyticsProps({ ...attribution, ...props });
     const body = JSON.stringify({
-      event: normalizeEventName(event),
+      event,
       originalEvent: event,
-      page: window.location.pathname,
-      referrer: document.referrer || null,
+      page: analyticsPage(window.location.pathname),
+      referrer: analyticsReferrer(document.referrer),
       screen: `${window.screen.width}x${window.screen.height}`,
-      title: document.title || null,
+      firstTouch: readFirstTouch(),
       utm: Object.fromEntries(
         UTM_KEYS.filter((key) => typeof attribution[key] === 'string').map((key) => [key, attribution[key]]),
       ),
@@ -226,10 +269,10 @@ export function track(event: string, props: Props = {}) {
   const canonicalEvent = normalizeEventName(event);
   try {
     const attribution = readAttribution();
-    const clean = cleanProps({ ...attribution, ...props });
+    const clean = sanitizeAnalyticsProps({ ...attribution, ...props });
     vercelTrack(canonicalEvent, clean);
   } catch {
     // Vercel tracking must never break UX or prevent first-party tracking.
   }
-  persistAnalyticsEvent(canonicalEvent, props);
+  persistAnalyticsEvent(event, props);
 }
