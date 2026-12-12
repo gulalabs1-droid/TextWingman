@@ -18,7 +18,7 @@ export default function PricingPage() {
   const [planType, setPlanType] = useState<string | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [planLoadFailed, setPlanLoadFailed] = useState(false)
-  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual' | null>(null)
+  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual' | 'weekend' | null>(null)
   const [returningForTrial, setReturningForTrial] = useState(false)
   const { toast } = useToast()
   const supabase = createClient()
@@ -28,7 +28,7 @@ export default function PricingPage() {
     setReturning(params.get('pass') === 'return')
     setReturningForTrial(params.get('trial') === '1' && params.get('plan') === 'monthly')
     const requestedPlan = params.get('plan')
-    setSelectedPlan(requestedPlan === 'monthly' || requestedPlan === 'annual' ? requestedPlan : null)
+    setSelectedPlan(requestedPlan === 'monthly' || requestedPlan === 'annual' || requestedPlan === 'weekend' ? requestedPlan : null)
     const attribution = captureAttribution()
     track('pricing_viewed', {
       source: typeof attribution.utm_source === 'string' ? attribution.utm_source : 'direct',
@@ -235,6 +235,7 @@ export default function PricingPage() {
           <><h2 className="sr-only">Choose a plan</h2>
           <section className="mx-auto mb-8 flex w-full max-w-5xl flex-col gap-5 rounded-3xl border border-[#d3ff68]/50 bg-[#151e17] p-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
+              {selectedPlan === 'weekend' && <p className="mb-1 text-xs font-bold tracking-widest text-[#d3ff68]">SELECTED PLAN</p>}
               <h3 className="text-2xl font-black text-white">Weekend Pass <span className="text-[#d3ff68]">$3.99 once</span></h3>
               <p className="mt-2 text-sm text-white/80">72 hours of Pro starting at payment, any day of the week. No subscription. No renewal.</p>
             </div>
@@ -344,14 +345,14 @@ export default function PricingPage() {
                 <caption className="sr-only">Compare the Free and Pro plans</caption>
                 <thead><tr className="border-b border-white/10 text-xs uppercase tracking-wider text-white/50"><th scope="col" className="w-1/2 py-3 pr-4">Feature</th><th scope="col" className="w-1/4 px-2 py-3">Free</th><th scope="col" className="w-1/4 pl-2 py-3">Pro</th></tr></thead>
                 <tbody>
-                  <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Current public price</th><td className="px-3 py-4">$0</td><td className="pl-3 py-4">{PLAN_PRICES.monthly.displayAmount}/mo or {PLAN_PRICES.annual.displayAmount}/yr</td></tr>
+                  <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Current public price</th><td className="px-3 py-4">$0</td><td className="pl-3 py-4">$3.99 for 72 hours, {PLAN_PRICES.monthly.displayAmount}/mo or {PLAN_PRICES.annual.displayAmount}/yr</td></tr>
                   <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply and coach uses</th><td className="px-3 py-4">{FREE_REPLY_LIMIT} per {REPLY_USAGE_WINDOW_HOURS} hours</td><td className="pl-3 py-4">Unlimited</td></tr>
                   <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply options per generation</th><td className="px-3 py-4">3</td><td className="pl-3 py-4">3</td></tr>
                   <tr><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Save conversations</th><td className="px-3 py-4">With a free account</td><td className="pl-3 py-4">Included</td></tr>
                 </tbody>
               </table>
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-white/55">Free uses are shared between reply generations and coach messages in a rolling 24-hour window. Each reply generation provides three options. Paid subscriptions renew automatically until cancelled.{isPro && ' Public prices may differ from your current subscription; check your billing details.'}</p>
+            <p className="mt-4 text-xs leading-relaxed text-white/55">Free uses are shared between reply generations and coach messages in a rolling 24-hour window. Each reply generation provides three options. The Weekend Pass ends automatically. Monthly and annual subscriptions renew automatically until cancelled.{isPro && ' Public prices may differ from your current subscription; check your billing details.'}</p>
           </section>
 
           {/* Trust badges */}

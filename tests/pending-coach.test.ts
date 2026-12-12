@@ -30,6 +30,11 @@ test('stale, future-dated or broken saves are ignored', () => {
   assert.equal(parsePendingCoach(null, now), null);
 });
 
+test('a Weekend Pass choice survives the signup handoff without becoming a subscription', () => {
+  assert.equal(parsePendingCoach(saved({ plan: 'weekend' }), now)?.plan, 'weekend');
+  assert.equal(resumePath('weekend'), '/app?resume=1&plan=weekend');
+});
+
 test('unknown plans default to annual', () => {
   assert.equal(parsePendingCoach(saved({ plan: 'weekly' }), now)?.plan, 'annual');
 });

@@ -598,7 +598,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           {replyError && (
             <div role="alert" className="mt-3 rounded-xl border border-red-300/20 bg-red-300/5 p-3 text-sm text-red-100">
               <p>{replyError}</p>
-              {limitReached && <Link href="/pricing" className="mt-2 inline-block font-bold underline">See Pro plans</Link>}
+              {limitReached && <Link href="/pricing" className="mt-2 inline-block font-bold underline">See plans from $3.99 · 72 hours, no renewal</Link>}
             </div>
           )}
 
@@ -697,7 +697,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                   onClick={() => track('upgrade_clicked', { source, from: 'outcome_win' })}
                   className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-brand-ink hover:bg-brand-soft"
                 >
-                  See Pro <ArrowRight className="h-4 w-4" />
+                  Compare plans from $3.99 <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             )}
