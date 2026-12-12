@@ -8,8 +8,13 @@ import { guardedCheckout, type CheckoutAttempt, type CheckoutPlan } from '@/lib/
 import { checkoutGuardStore } from '@/lib/checkout-store';
 import { enforceSecurityRateLimit } from '@/lib/security-rate-limit';
 import { randomUUID } from 'node:crypto';
+import { sanitizeAttribution } from '@/lib/analytics-privacy';
 
 export async function POST(request: NextRequest) {
+  // Preview currently shares production services, including checkout locks.
+  if (process.env.VERCEL_ENV === 'preview') {
+    return NextResponse.json({ error: 'Checkout is disabled in preview.' }, { status: 503 });
+  }
   try {
     const { plan, trial, analytics } = await request.json();
 
@@ -54,7 +59,7 @@ export async function POST(request: NextRequest) {
     const checkoutPlan = plan as CheckoutPlan;
     const planConfig = PRICING[checkoutPlan];
     const trackingMetadata: Record<string, string> = {};
-    const attribution = analytics?.attribution;
+    const attribution = sanitizeAttribution(analytics?.attribution);
     if (attribution && typeof attribution === 'object' && !Array.isArray(attribution)) {
       for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'video_id', 'src', 'culture_origin']) {
         const value = attribution[key];
