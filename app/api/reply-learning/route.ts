@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { buildRequestAnalytics } from '@/lib/analytics-server';
+import { analyticsToken, sanitizeAnalyticsProps } from '@/lib/analytics-privacy';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,19 +51,6 @@ function cleanSignals(value: unknown): Record<string, number | boolean> {
   return result;
 }
 
-function cleanProps(value: unknown): Record<string, string | number | boolean | null> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const result: Record<string, string | number | boolean | null> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>).slice(0, 20)) {
-    const safeKey = key.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 48);
-    if (!safeKey) continue;
-    if (typeof raw === 'string') result[safeKey] = raw.slice(0, 128);
-    else if (typeof raw === 'number' && Number.isFinite(raw)) result[safeKey] = raw;
-    else if (typeof raw === 'boolean' || raw === null) result[safeKey] = raw;
-  }
-  return result;
-}
-
 function isMissingRelation(error: { code?: string; message?: string } | null | undefined) {
   return Boolean(error && (error.code === '42P01' || /relation .* does not exist|schema cache/i.test(error.message || '')));
 }
@@ -73,10 +61,10 @@ export async function POST(request: NextRequest) {
     if (!input) return NextResponse.json({ ok: false }, { status: 400 });
 
     const event = cleanString(input.event, 32);
-    const generationId = cleanString(input.generationId, 128);
-    const replyId = cleanString(input.replyId, 128) || generationId;
-    const tone = cleanString(input.tone, 32);
-    const context = cleanString(input.context, 64);
+    const generationId = analyticsToken(input.generationId);
+    const replyId = analyticsToken(input.replyId) || generationId;
+    const tone = analyticsToken(input.tone, 32);
+    const context = analyticsToken(input.context, 64);
     const outcome = cleanString(input.outcome, 32);
 
     if (!event || !EVENTS.has(event) || !generationId || !replyId) {
@@ -103,7 +91,7 @@ export async function POST(request: NextRequest) {
       ...requestAnalytics.metadata,
       props: {
         ...(requestAnalytics.metadata.props || {}),
-        ...cleanProps(input.props),
+        ...sanitizeAnalyticsProps(input.props),
       },
     };
 

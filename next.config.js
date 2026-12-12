@@ -32,7 +32,7 @@ const nextConfig = {
           },
           {
             key: 'Referrer-Policy',
-            value: 'origin-when-cross-origin'
+            value: 'origin'
           },
           {
             // Enforce HTTPS for 2 years, include subdomains

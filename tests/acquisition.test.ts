@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getCanonicalFunnel, isInternalTraffic, sourceOf, type FunnelUsageRow } from '../lib/admin-funnel';
+import { createPersonResolver, getCanonicalFunnel, isInternalTraffic, sourceOf, type FunnelUsageRow } from '../lib/admin-funnel';
 import { mergeAttribution } from '../lib/analytics';
 
 const now = Date.now();
@@ -41,15 +41,19 @@ function fakeDb(logs: FunnelUsageRow[]) {
 }
 
 test('a new source does not inherit a previous creative or campaign', () => {
-  assert.deepEqual(mergeAttribution(
+  const { last_seen, ...result } = mergeAttribution(
     { utm_source: 'youtube', utm_campaign: 'old', video_id: 'tw-old', utm_content: 'old', first_seen: 'first' },
     { utm_source: 'instagram', utm_campaign: 'new' },
-  ), { utm_source: 'instagram', utm_campaign: 'new', first_seen: 'first' });
+  );
+  assert.deepEqual(result, { utm_source: 'instagram', utm_campaign: 'new', first_seen: 'first' });
+  assert.equal(typeof last_seen, 'string');
 });
 
 test('internal navigation without a new source retains campaign context', () => {
   const original = { utm_source: 'youtube', video_id: 'tw-123', first_seen: 'first' };
-  assert.deepEqual(mergeAttribution(original, {}), original);
+  const { last_seen, ...result } = mergeAttribution(original, {});
+  assert.deepEqual(result, original);
+  assert.equal(typeof last_seen, 'string');
 });
 
 test('the social landing path alone is not evidence of TikTok acquisition', () => {
@@ -74,6 +78,28 @@ test('common platform aliases reconcile into one acquisition source', () => {
     assert.equal(sourceOf(row(source, 'page_view', source, 1)), 'instagram');
   }
   assert.equal(sourceOf(row('tiktok', 'page_view', 'tik tok', 1)), 'tiktok');
+});
+
+test('anonymous activity links to one observed account but not an ambiguous shared browser', () => {
+  const anonymous = row('anon', 'page_view', 'youtube', 10);
+  const account = { ...row('signed-in', 'page_view', 'youtube', 3), user_id: 'user-1' };
+  const resolve = createPersonResolver([anonymous, account]);
+  assert.equal(resolve(anonymous), 'user:user-1');
+  const other = { ...row('other', 'page_view', 'youtube', 2), user_id: 'user-2' };
+  const ambiguous = createPersonResolver([anonymous, account, other]);
+  assert.equal(ambiguous(anonymous), 'visitor:visitor-1');
+  assert.equal(ambiguous(account), 'user:user-1');
+});
+
+test('funnel counts an anonymous visitor and their single signed-in account once', async () => {
+  const anonymous = row('anon', 'page_view', 'youtube', 10);
+  const account = { ...row('signed-in', 'page_view', 'youtube', 3), user_id: 'user-1' };
+  const success = { ...row('reply', 'generate_reply', 'youtube', 2), user_id: 'user-1' };
+  success.metadata = { ...success.metadata, outcome: 'success' };
+  const funnel = await getCanonicalFunnel(fakeDb([anonymous, account, success]), { rangeDays: 7, verifiedPaidIds: new Set() });
+  assert.equal(funnel.period.visitors, 1);
+  assert.equal(funnel.period.uniqueReplyPeople, 1);
+  assert.equal(funnel.bySource[0]?.visitors, 1);
 });
 
 test('internal test generations never become external activation', async () => {

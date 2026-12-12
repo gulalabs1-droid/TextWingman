@@ -5,6 +5,7 @@ import {
 import {
   getCanonicalFunnel,
   dedupeSuccessLogs,
+  createPersonResolver,
   isInternalTraffic,
   isRecordedSuccess,
   personKey,
@@ -14,6 +15,8 @@ import {
 import { isAdminEmail } from '@/lib/isAdmin';
 import { getStripeBillingSnapshot, monthlyEquivalent } from '@/lib/billing-health';
 import { readBatches } from '@/lib/read-batches';
+import { creativeFromContent, perThousand, verifiedMetric } from '@/lib/growth-metrics';
+import { matchedSessionFunnel } from '@/lib/session-funnel';
 
 const DAY = 86_400_000;
 const TRACKING_ERROR_EVENTS = new Set([
@@ -55,7 +58,7 @@ export type GrowthCreativeRow = {
   siteVisits: number;
   replies: number;
   signups: number;
-  paidConversions: number;
+  paidConversions: number | null;
   paidPerThousandViews: number | null;
   metricsImported: boolean;
   lastMetricDate: string | null;
@@ -133,7 +136,7 @@ function sessionKey(log: FunnelUsageRow): string {
   return stringValue(metadataOf(log).session_id) || personKey(log);
 }
 
-function videoIdOf(log: FunnelUsageRow): string | null {
+function videoIdOf(log: FunnelUsageRow, knownIds: Set<string>): string | null {
   const metadata = metadataOf(log);
   const utm = metadata.utm || {};
   const props = metadata.props || {};
@@ -141,7 +144,8 @@ function videoIdOf(log: FunnelUsageRow): string | null {
     stringValue(utm.video_id) ||
     stringValue(props.video_id) ||
     stringValue(metadata.video_id) ||
-    stringValue(metadata.creative_id)
+    stringValue(metadata.creative_id) ||
+    creativeFromContent(utm.utm_content, knownIds)
   );
 }
 
@@ -190,6 +194,7 @@ function stageAction(stage: string): string {
     landing_sessions: 'Use one canonical tracked URL and make it the first profile link.',
     composer_starts: 'Test a prefilled example against a blank paste box; measure paste-to-reply starts before adding features.',
     reply_successes: 'Check event errors and shorten the path from paste to the first useful reply.',
+    copies: 'Improve reply relevance and the copy action; ask testers whether they would send an option.',
     signups: 'Let the visitor see the useful reply before asking for an account.',
     paid_users: 'Clarify the paid upgrade moment after the first successful result.',
   };
@@ -201,6 +206,7 @@ const MIN_BOTTLENECK_DENOMINATOR = 10;
 function buildBottleneckStages(
   socialTotals: { views: number | null; profileVisits: number | null; bioClicks: number | null },
   funnel: any,
+  billingAvailable: boolean,
 ) {
   return [
     { key: 'views', label: 'Platform views', count: socialTotals.views, source: 'imported platform metrics' },
@@ -210,7 +216,7 @@ function buildBottleneckStages(
     { key: 'composer_starts', label: 'Composer starts', count: funnel.period.composerStarts, source: 'first-party site events' },
     { key: 'reply_successes', label: 'People with a reply', count: funnel.period.uniqueReplyPeople, source: 'unique first-party people' },
     { key: 'signups', label: 'Signups', count: funnel.period.signups, source: 'first-party account data' },
-    { key: 'paid_users', label: 'Signups currently paid', count: funnel.period.paidSignups, source: 'Stripe payment evidence' },
+    { key: 'paid_users', label: 'Signups currently paid', count: verifiedMetric(funnel.period.paidSignups, billingAvailable), source: 'Stripe payment evidence' },
   ];
 }
 
@@ -236,7 +242,7 @@ function detectBottleneck(stages: Array<{ key: string; label: string; count: num
       type: 'observed_drop',
       severity: largest.drop >= 80 ? 'critical' : largest.drop >= 50 ? 'high' : 'watch',
       title: `${largest.from.label} → ${largest.to.label} is the largest observed drop`,
-      detail: `${largest.conversion}% continued (${largest.drop}% drop; n=${largest.from.count}). Transitions with fewer than ${MIN_BOTTLENECK_DENOMINATOR} people are treated as directional only.`,
+      detail: `${largest.conversion}% continued (${largest.drop}% drop; n=${largest.from.count} matched sessions). This is directional, not proof of causation.`,
       nextAction: stageAction(largest.to.key),
       from: largest.from.key,
       to: largest.to.key,
@@ -265,7 +271,7 @@ function detectBottleneck(stages: Array<{ key: string; label: string; count: num
     type: 'no_denominator',
     severity: 'watch',
     title: 'Keep collecting a clean measurement window',
-    detail: 'There is not enough traffic in this range to name a conversion bottleneck.',
+    detail: `Fewer than ${MIN_BOTTLENECK_DENOMINATOR} matched sessions reached a comparable step. Platform snapshots and site events are not treated as one cohort.`,
     nextAction: 'Use one tracked video cohort across platforms and review it at 24h and 72h.',
     from: null,
     to: null,
@@ -381,17 +387,19 @@ function windowRevenue(
   since: string,
   until?: string,
   verifiedPaidIds: Set<string> = new Set(),
+  billingAvailable = false,
+  resolvePerson: (log: FunnelUsageRow) => string = personKey,
 ) {
   const windowLogs = logs.filter(log => inWindow(log.created_at, since, until));
   const windowProfiles = profiles.filter(profile => inWindow(profile.created_at, since, until));
   const windowSubs = subscriptions.filter(sub => inWindow(sub.created_at, since, until));
-  const visitors = new Set(windowLogs.filter(log => isPageViewAction(eventOf(log))).map(personKey)).size;
-  const replies = new Set(dedupeSuccessLogs(windowLogs.filter(isRecordedSuccess)).map(personKey)).size;
+  const visitors = new Set(windowLogs.filter(log => isPageViewAction(eventOf(log))).map(resolvePerson)).size;
+  const replies = new Set(dedupeSuccessLogs(windowLogs.filter(isRecordedSuccess), resolvePerson).map(resolvePerson)).size;
   const paid = new Set(windowSubs.filter(sub =>
     ['active', 'trialing', 'canceled', 'past_due', 'unpaid'].includes(sub.status || '') &&
     Boolean(sub.user_id && verifiedPaidIds.has(sub.user_id)),
   ).map(sub => sub.user_id as string)).size;
-  return { visitors, replies, signups: windowProfiles.length, paidUsers: paid };
+  return { visitors, replies, signups: windowProfiles.length, paidUsers: verifiedMetric(paid, billingAvailable) };
 }
 
 export async function getGrowthCommandCenter(
@@ -423,8 +431,8 @@ export async function getGrowthCommandCenter(
     getCanonicalFunnel(db, {
       rangeDays: days,
       currentAdminId: options.currentAdminId,
-      verifiedPaidIds,
-      verifiedPaidSubscriptionIds,
+      verifiedPaidIds: stripeSnapshot.connected ? verifiedPaidIds : undefined,
+      verifiedPaidSubscriptionIds: stripeSnapshot.connected ? verifiedPaidSubscriptionIds : undefined,
     }),
     db.from('profiles').select('id, email, created_at').limit(50000),
     readBatches<FunnelUsageRow>(() => db.from('usage_logs')
@@ -462,6 +470,8 @@ export async function getGrowthCommandCenter(
   for (const profile of profiles) if (isAdminEmail(profile.email)) adminIds.add(profile.id);
   const rawLogs = (logsResult.data || []) as FunnelUsageRow[];
   const logs = rawLogs.filter(log => !isInternalTraffic(log, adminIds));
+  const identitySince = new Date(now - Math.max(days, 30) * DAY).toISOString();
+  const resolvePerson = createPersonResolver(logs.filter(log => log.created_at >= identitySince));
   const externalProfiles = profiles.filter(profile => !adminIds.has(profile.id));
   const externalProfileIds = new Set(externalProfiles.map(profile => profile.id));
   const subscriptions = (subscriptionsResult.data || []) as SubscriptionRow[];
@@ -512,7 +522,10 @@ export async function getGrowthCommandCenter(
     : [];
   const activePaidIds = new Set(verifiedActiveSubscriptions.map(sub => sub.userId).filter((id): id is string => Boolean(id)));
   const convertedPaidIds = new Set(verifiedConvertedSubscriptions.map(sub => sub.userId).filter((id): id is string => Boolean(id)));
-  const currentMrr = stripeSnapshot.connected
+  const usedPricesVerified = verifiedActiveSubscriptions.every(subscription =>
+    subscription.planType && stripeSnapshot.priceConfig[subscription.planType].matchesApp,
+  );
+  const currentMrr = stripeSnapshot.connected && usedPricesVerified
     ? verifiedActiveSubscriptions.reduce((total, subscription) => total + monthlyEquivalent(subscription.planType), 0)
     : null;
 
@@ -546,6 +559,7 @@ export async function getGrowthCommandCenter(
     if (isInternalCreative(row.video_id, row.notes)) continue;
     registry.set(row.video_id, row);
   }
+  const knownCreativeIds = new Set(registry.keys());
   const creativeMap = new Map<string, {
     videoId: string;
     platform: string;
@@ -614,13 +628,14 @@ export async function getGrowthCommandCenter(
   }
 
   for (const log of externalPeriodLogs) {
-    const videoId = videoIdOf(log);
+    const videoId = videoIdOf(log, knownCreativeIds);
     if (!videoId) continue;
     const creative = getCreative(videoId, platformOf(log));
     const event = eventOf(log);
-    if (isPageViewAction(event)) creative.siteVisitors.add(personKey(log));
+    if (isPageViewAction(event)) creative.siteVisitors.add(resolvePerson(log));
     if (isRecordedSuccess(log)) creative.replies += 1;
-    if (log.user_id) creative.attributedUsers.add(log.user_id);
+    const resolvedPerson = resolvePerson(log);
+    if (resolvedPerson.startsWith('user:')) creative.attributedUsers.add(resolvedPerson.slice(5));
   }
 
   const periodProfiles = externalProfiles.filter(profile => inWindow(profile.created_at, since, until));
@@ -628,7 +643,7 @@ export async function getGrowthCommandCenter(
   const creativeRows: GrowthCreativeRow[] = [...creativeMap.values()]
     .map(creative => {
       const signups = [...creative.attributedUsers].filter(id => periodProfileIds.has(id)).length;
-      const paidConversions = [...creative.attributedUsers].filter(id => convertedPaidIds.has(id)).length;
+      const paidConversions = verifiedMetric([...creative.attributedUsers].filter(id => convertedPaidIds.has(id)).length, stripeSnapshot.connected);
       return {
         videoId: creative.videoId,
         platform: creative.platform,
@@ -644,7 +659,7 @@ export async function getGrowthCommandCenter(
         replies: creative.replies,
         signups,
         paidConversions,
-        paidPerThousandViews: creative.views > 0 ? Math.round((paidConversions / creative.views) * 1000 * 100) / 100 : null,
+        paidPerThousandViews: perThousand(paidConversions, creative.metricRows ? creative.views : null),
         metricsImported: creative.metricRows > 0,
         lastMetricDate: creative.lastMetricDate,
         notes: creative.notes,
@@ -666,20 +681,26 @@ export async function getGrowthCommandCenter(
       mrr: currentMrr == null ? null : Math.round(currentMrr * 100) / 100,
     },
     windows: {
-      h24: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, h24, until, convertedPaidIds),
-      d7: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, d7, until, convertedPaidIds),
-      previous7: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, d14, d7, convertedPaidIds),
-      d30: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, new Date(now - 30 * DAY).toISOString(), until, convertedPaidIds),
+      h24: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, h24, until, convertedPaidIds, stripeSnapshot.connected, resolvePerson),
+      d7: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, d7, until, convertedPaidIds, stripeSnapshot.connected, resolvePerson),
+      previous7: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, d14, d7, convertedPaidIds, stripeSnapshot.connected, resolvePerson),
+      d30: windowRevenue(logs, externalProfiles, verifiedExternalSubscriptions, new Date(now - 30 * DAY).toISOString(), until, convertedPaidIds, stripeSnapshot.connected, resolvePerson),
     },
     rates: {
       visitorToReply: percent(funnel.period.uniqueReplyPeople, funnel.period.visitors),
       visitorToSignup: percent(funnel.period.signups, funnel.period.visitors),
-      signupToPaid: percent(funnel.period.paidSignups, funnel.period.signups),
+      signupToPaid: stripeSnapshot.connected ? percent(funnel.period.paidSignups, funnel.period.signups) : null,
     },
   };
 
-  const stages = buildBottleneckStages(socialTotalsWithAvailability, funnel);
-  const bottleneck = detectBottleneck(stages);
+  const stages = buildBottleneckStages(socialTotalsWithAvailability, funnel, stripeSnapshot.connected);
+  const matched = matchedSessionFunnel(externalPeriodLogs);
+  const bottleneck = detectBottleneck([
+    { key: 'landing_sessions', label: 'Landing', count: matched.landed, source: 'matched sessions' },
+    { key: 'composer_starts', label: 'Composer start', count: matched.started, source: 'matched sessions' },
+    { key: 'reply_successes', label: 'Successful reply', count: matched.replied, source: 'matched sessions' },
+    { key: 'copies', label: 'Reply copied', count: matched.copied, source: 'matched sessions' },
+  ]);
   const measurement = buildMeasurementHealth(logs, since, until);
   measurement.queryTruncated = logsResult.truncated;
   const missingTables = [creativesResult, metricsResult, leadsResult]
@@ -704,14 +725,17 @@ export async function getGrowthCommandCenter(
     funnel: {
       stages,
       bottleneck,
-      bySource: funnel.bySource,
+      matchedSessions: matched,
+      bySource: funnel.bySource.map(source => ({ ...source, paid: verifiedMetric(source.paid, stripeSnapshot.connected) })),
     },
     creatives: creativeRows,
     leads: ((leadsResult.data || []) as GrowthLeadRow[]).map(lead => ({
       ...lead,
       status: LEAD_STATUSES.includes(lead.status) ? lead.status : 'new',
     })),
-    cohorts: buildCohorts(externalProfiles, logs, verifiedExternalSubscriptions, since, until),
+    cohorts: buildCohorts(externalProfiles, logs, verifiedExternalSubscriptions, since, until).map(cohort => stripeSnapshot.connected ? cohort : {
+      ...cohort, upgraded14d: null, churnedAfterPayment: null, upgradeRate: null, churnRate: null,
+    }),
     measurement: {
       ...measurement,
       importedMetricRows: importedMetrics.length,
@@ -720,9 +744,9 @@ export async function getGrowthCommandCenter(
       sourceCoverage: externalPeriodLogs.length ? percent(externalPeriodLogs.filter(log => sourceOf(log) !== 'direct').length, externalPeriodLogs.length) : null,
     },
     definitions: {
-      paidPerThousandViews: 'Users with a positive paid Stripe invoice attributed to a video_id divided by imported platform views, multiplied by 1,000.',
+      paidPerThousandViews: 'Users with a verified paid Stripe invoice and associated site activity for a video_id divided by imported platform views, multiplied by 1,000. Association is not proof of causation.',
       siteVisits: 'Unique first-party visitors with a page event carrying the video_id.',
-      attribution: 'A user is attributed when a first-party event carries the video_id before signup; platform identity is not inferred.',
+      attribution: 'User-linked site activity associated with a creative during the selected period; this is not proof the creative caused signup or payment.',
       cohort: 'Signup cohorts grouped by UTC week; activation is a successful product output within 24 hours.',
       leadQueue: 'Manual social comment/DM workflow. Platform DMs are not automatically imported by this app.',
     },
@@ -732,7 +756,7 @@ export async function getGrowthCommandCenter(
       internalExcluded: rawLogs.length - logs.length,
       currentMrr: currentMrr == null ? null : Math.round(currentMrr * 100) / 100,
       activePaidUsers: stripeSnapshot.connected ? activePaidIds.size : null,
-      convertedPaidUsers: convertedPaidIds.size,
+      convertedPaidUsers: verifiedMetric(convertedPaidIds.size, stripeSnapshot.connected),
       querySince,
     },
   };

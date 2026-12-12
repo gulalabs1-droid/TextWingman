@@ -3,6 +3,7 @@
 // https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation-client
 
 import { loadSentry, loadedSentry } from '@/lib/sentry-client';
+import { safeExternalAnalyticsUrl } from '@/lib/analytics-privacy';
 
 if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
   const start = () => { void loadSentry(); };
@@ -13,5 +14,6 @@ if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
 
 // Lets Sentry trace client-side navigations once it has loaded.
 export function onRouterTransitionStart(url: string, navigationType: 'push' | 'replace' | 'traverse') {
-  loadedSentry()?.captureRouterTransitionStart(url, navigationType);
+  const safeUrl = safeExternalAnalyticsUrl(url);
+  if (safeUrl) loadedSentry()?.captureRouterTransitionStart(safeUrl, navigationType);
 }

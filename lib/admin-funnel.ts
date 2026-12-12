@@ -67,9 +67,9 @@ function pageOf(log: FunnelUsageRow): string {
   return text(metadataOf(log).page) || '/';
 }
 
-function sessionKey(log: FunnelUsageRow): string {
+function sessionKey(log: FunnelUsageRow, resolvePerson: (log: FunnelUsageRow) => string = personKey): string {
   const metadata = metadataOf(log);
-  return text(metadata.session_id) || personKey(log);
+  return text(metadata.session_id) || resolvePerson(log);
 }
 
 /** Exclude owner/admin inspection, admin routes, and automated crawlers. */
@@ -102,6 +102,24 @@ export function personKey(log: FunnelUsageRow): string {
   if (log.fingerprint) return `fingerprint:${log.fingerprint}`;
   if (log.ip_address) return `ip:${log.ip_address}`;
   return `event:${log.id || log.created_at}`;
+}
+
+/** Link anonymous activity only when the same browser ID maps to one account. */
+export function createPersonResolver(logs: FunnelUsageRow[]): (log: FunnelUsageRow) => string {
+  const accountsByVisitor = new Map<string, Set<string>>();
+  for (const log of logs) {
+    const visitor = text(metadataOf(log).visitor_id);
+    if (!visitor || !log.user_id) continue;
+    const accounts = accountsByVisitor.get(visitor) || new Set<string>();
+    accounts.add(log.user_id);
+    accountsByVisitor.set(visitor, accounts);
+  }
+  return log => {
+    if (log.user_id) return `user:${log.user_id}`;
+    const visitor = text(metadataOf(log).visitor_id);
+    const accounts = visitor ? accountsByVisitor.get(visitor) : undefined;
+    return accounts?.size === 1 ? `user:${accounts.values().next().value}` : personKey(log);
+  };
 }
 
 export function sourceOf(log: FunnelUsageRow): string {
@@ -156,7 +174,7 @@ export function isRecordedSuccess(log: FunnelUsageRow): boolean {
  * server. Collapse only near-simultaneous success rows for the same session
  * or person so two genuinely separate generations remain separate.
  */
-export function dedupeSuccessLogs(logs: FunnelUsageRow[]): FunnelUsageRow[] {
+export function dedupeSuccessLogs(logs: FunnelUsageRow[], resolvePerson: (log: FunnelUsageRow) => string = personKey): FunnelUsageRow[] {
   const ordered = [...logs].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const kept: FunnelUsageRow[] = [];
   const serverEvents = new Set(['generate_reply', 'decode', 'generate_opener', 'generate_revive', 'strategy_chat']);
@@ -167,7 +185,7 @@ export function dedupeSuccessLogs(logs: FunnelUsageRow[]): FunnelUsageRow[] {
     const duplicateIndex = kept.findIndex(existing => {
       const existingEvent = eventOf(existing);
       const existingTime = new Date(existing.created_at).getTime();
-      const samePerson = sessionKey(existing) === sessionKey(log);
+      const samePerson = sessionKey(existing, resolvePerson) === sessionKey(log, resolvePerson);
       const nearInTime = Number.isFinite(time) && Number.isFinite(existingTime) && Math.abs(time - existingTime) <= 3_000;
       const browserServerPair =
         (event === 'reply_success' && serverEvents.has(existingEvent)) ||
@@ -238,6 +256,7 @@ function windowSummary(
   paidIds: Set<string>,
   since: string,
   until?: string,
+  resolvePerson: (log: FunnelUsageRow) => string = personKey,
 ) {
   const windowLogs = logs.filter(log => dateIsWithin(log.created_at, since, until));
   const windowSuccesses = successLogs.filter(log => dateIsWithin(log.created_at, since, until));
@@ -246,15 +265,15 @@ function windowSummary(
   const landingLogs = windowLogs.filter(isLandingLog);
   const composerLogs = windowLogs.filter(log => isComposerAction(eventOf(log)));
   const anonymousLogs = windowLogs.filter(log => !log.user_id);
-  const activatedPeople = new Set(windowSuccesses.map(personKey));
+  const activatedPeople = new Set(windowSuccesses.map(resolvePerson));
   const activatedSignups = cohortIds(profiles, successLogs, since, until);
   const signupIds = new Set(profileRows.map(profile => profile.id));
   const paidSignups = [...signupIds].filter(id => paidIds.has(id)).length;
 
   return {
-    visitors: new Set(pageViews.map(personKey)).size,
-    landingSessions: new Set(landingLogs.map(sessionKey)).size,
-    composerStarts: new Set(composerLogs.map(sessionKey)).size,
+    visitors: new Set(pageViews.map(resolvePerson)).size,
+    landingSessions: new Set(landingLogs.map(log => sessionKey(log, resolvePerson))).size,
+    composerStarts: new Set(composerLogs.map(log => sessionKey(log, resolvePerson))).size,
     replyRequests: windowLogs.filter(log => isProductRequestAction(eventOf(log))).length,
     replySuccesses: windowSuccesses.length,
     uniqueReplyPeople: activatedPeople.size,
@@ -263,8 +282,8 @@ function windowSummary(
     signups: profileRows.length,
     activatedSignups: activatedSignups.size,
     paidSignups,
-    anonymousVisitors: new Set(pageViews.filter(log => !log.user_id).map(personKey)).size,
-    anonymousActivated: new Set(windowSuccesses.filter(log => !log.user_id).map(personKey)).size,
+    anonymousVisitors: new Set(pageViews.filter(log => !log.user_id).map(resolvePerson)).size,
+    anonymousActivated: new Set(windowSuccesses.filter(log => !log.user_id).map(resolvePerson)).size,
     anonymousEvents: anonymousLogs.length,
   };
 }
@@ -286,6 +305,7 @@ function sourceBreakdown(
   paidIds: Set<string>,
   since: string,
   until?: string,
+  resolvePerson: (log: FunnelUsageRow) => string = personKey,
 ) {
   const buckets = new Map<string, SourceBucket>();
   const getBucket = (source: string) => {
@@ -310,26 +330,26 @@ function sourceBreakdown(
   // Assign each person to one acquisition source so source totals reconcile
   // with the unique-person header, even when their later events change UTMs.
   for (const log of orderedLogs.filter(log => isPageViewAction(eventOf(log)) || isLandingLog(log))) {
-    const key = personKey(log);
+    const key = resolvePerson(log);
     if (!acquisitionByPerson.has(key)) acquisitionByPerson.set(key, sourceOf(log));
   }
   for (const log of orderedLogs) {
-    const key = personKey(log);
+    const key = resolvePerson(log);
     if (!acquisitionByPerson.has(key)) acquisitionByPerson.set(key, sourceOf(log));
   }
   const sourceByUser = new Map<string, string>();
   for (const log of windowLogs) {
-    const source = acquisitionByPerson.get(personKey(log)) || sourceOf(log);
+    const source = acquisitionByPerson.get(resolvePerson(log)) || sourceOf(log);
     const bucket = getBucket(source);
     const event = eventOf(log);
-    if (isPageViewAction(event)) bucket.visitors.add(personKey(log));
-    if (isLandingLog(log)) bucket.landingSessions.add(sessionKey(log));
-    if (isComposerAction(event)) bucket.composerStarts.add(sessionKey(log));
+    if (isPageViewAction(event)) bucket.visitors.add(resolvePerson(log));
+    if (isLandingLog(log)) bucket.landingSessions.add(sessionKey(log, resolvePerson));
+    if (isComposerAction(event)) bucket.composerStarts.add(sessionKey(log, resolvePerson));
     if (log.user_id && !sourceByUser.has(log.user_id)) sourceByUser.set(log.user_id, source);
   }
   for (const log of successLogs.filter(item => dateIsWithin(item.created_at, since, until))) {
-    const source = acquisitionByPerson.get(personKey(log)) || sourceOf(log);
-    getBucket(source).replyPeople.add(personKey(log));
+    const source = acquisitionByPerson.get(resolvePerson(log)) || sourceOf(log);
+    getBucket(source).replyPeople.add(resolvePerson(log));
     if (log.user_id && !sourceByUser.has(log.user_id)) sourceByUser.set(log.user_id, source);
   }
   for (const profile of profiles.filter(item => dateIsWithin(item.created_at, since, until))) {
@@ -397,7 +417,9 @@ export async function getCanonicalFunnel(
   const rawLogs = (periodLogsResult.data || []) as FunnelUsageRow[];
   const rawSuccessLogs = ((successLogsResult.data || []) as FunnelUsageRow[]).filter(isRecordedSuccess);
   const logs = rawLogs.filter(log => !isInternalTraffic(log, adminIds));
-  const successLogs = dedupeSuccessLogs(rawSuccessLogs.filter(log => !isInternalTraffic(log, adminIds)));
+  const externalSuccessLogs = rawSuccessLogs.filter(log => !isInternalTraffic(log, adminIds));
+  const resolvePerson = createPersonResolver(logs);
+  const successLogs = dedupeSuccessLogs(externalSuccessLogs, resolvePerson);
   const externalProfiles = profiles.filter(profile => !adminIds.has(profile.id));
   const externalProfileIds = new Set(externalProfiles.map(profile => profile.id));
   const hasVerifiedBilling = Boolean(options.verifiedPaidIds || options.verifiedPaidSubscriptionIds);
@@ -420,7 +442,7 @@ export async function getCanonicalFunnel(
           .filter((id): id is string => typeof id === 'string' && !adminIds.has(id) && externalProfileIds.has(id)),
       );
 
-  const period = windowSummary(externalProfiles, logs, successLogs, paidIds, rangeSince);
+  const period = windowSummary(externalProfiles, logs, successLogs, paidIds, rangeSince, undefined, resolvePerson);
   const accountActivatedIds = new Set(
     successLogs
       .map(log => log.user_id)
@@ -439,10 +461,10 @@ export async function getCanonicalFunnel(
   };
 
   const windows = {
-    h24: windowSummary(externalProfiles, logs, successLogs, paidIds, h24),
-    d7: windowSummary(externalProfiles, logs, successLogs, paidIds, d7),
-    d30: windowSummary(externalProfiles, logs, successLogs, paidIds, d30),
-    previous7: windowSummary(externalProfiles, logs, successLogs, paidIds, d14, d7),
+    h24: windowSummary(externalProfiles, logs, successLogs, paidIds, h24, undefined, resolvePerson),
+    d7: windowSummary(externalProfiles, logs, successLogs, paidIds, d7, undefined, resolvePerson),
+    d30: windowSummary(externalProfiles, logs, successLogs, paidIds, d30, undefined, resolvePerson),
+    previous7: windowSummary(externalProfiles, logs, successLogs, paidIds, d14, d7, resolvePerson),
   };
 
   const externalPeriodLogs = logs.filter(log => log.created_at >= rangeSince);
@@ -479,10 +501,10 @@ export async function getCanonicalFunnel(
     range: { days, since: rangeSince, generatedAt: new Date().toISOString() },
     period: {
       ...period,
-      uniqueReplyPeople: new Set(periodSuccessLogs.map(personKey)).size,
-      visitors: new Set(visitorLogs.map(personKey)).size,
-      landingSessions: new Set(landingLogs.map(sessionKey)).size,
-      composerStarts: new Set(composerLogs.map(sessionKey)).size,
+      uniqueReplyPeople: new Set(periodSuccessLogs.map(resolvePerson)).size,
+      visitors: new Set(visitorLogs.map(resolvePerson)).size,
+      landingSessions: new Set(landingLogs.map(log => sessionKey(log, resolvePerson))).size,
+      composerStarts: new Set(composerLogs.map(log => sessionKey(log, resolvePerson))).size,
       activatedSignups: periodActivatedIds.size,
       paidSignups: periodPaidIds.size,
     },
@@ -494,11 +516,11 @@ export async function getCanonicalFunnel(
       byDay: countByDay(periodSuccessLogs),
     },
     signupsByDay: countByDay(periodProfiles),
-    bySource: sourceBreakdown(externalProfiles, externalPeriodLogs, periodSuccessLogs, paidIds, rangeSince),
+    bySource: sourceBreakdown(externalProfiles, externalPeriodLogs, periodSuccessLogs, paidIds, rangeSince, undefined, resolvePerson),
     recentActivity,
     dataQuality,
     definitions: {
-      visitor: 'Unique first-party visitor ID, then fingerprint/IP fallback',
+      visitor: 'Account or first-party visitor ID, with conservative single-account browser linking; fingerprint/IP is a legacy fallback.',
       source: 'Each person is assigned to their first acquisition source in the selected window; totals are not multi-touch',
       landing: 'Unique session that viewed / or /tiktok, or emitted landing_view',
       composer: 'Unique session that started the composer, pasted text, submitted the composer, selected an example, or began screenshot input',

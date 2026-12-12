@@ -48,7 +48,7 @@ export default function HomePage() {
       <section className={styles.hero}><div className={`${styles.wrap} ${styles.heroGrid}`}>
         <div className={styles.heroIntro}><div className={styles.tag}><span /> THE INTERNET&apos;S TEXTING WINGMAN</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
-          <p className={styles.heroCopy}>Caught staring at that message? Drop it in. Get three reply ideas you can make sound like <strong>you</strong>, not a robot. Then get back to your life.</p>
+          <p className={styles.heroCopy}>Paste their message or upload a screenshot. Get three reply ideas you can make sound like <strong>you</strong>.</p>
           <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try the reply studio <ArrowUpRight size={17} /></a><a className={`${styles.button} ${styles.buttonOutline}`} href="#shows">Enter the group chat <ArrowDownRight size={17} /></a></div>
           <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</span><span><Check size={15} /> 3 reply options per generation</span><span><Check size={15} /> No signup to try</span></div>
         </div>

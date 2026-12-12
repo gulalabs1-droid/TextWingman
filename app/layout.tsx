@@ -2,8 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import PrivacySafeAnalytics from "@/components/PrivacySafeAnalytics";
 import MobileViewportSync from "@/components/MobileViewportSync";
 import { Suspense } from "react";
 import PageViewTracker from "@/components/PageViewTracker";
@@ -87,8 +86,7 @@ export default function RootLayout({
         <Suspense fallback={null}><PageViewTracker /></Suspense>
         {children}
         <Toaster />
-        <Analytics />
-        <SpeedInsights />
+        <PrivacySafeAnalytics />
       </body>
     </html>
   );
