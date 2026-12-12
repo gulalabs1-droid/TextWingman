@@ -13,7 +13,7 @@ Status: isolated feature branch, not a production release. Audit and work perfor
 
 ## Implemented In This Branch
 
-1. Privacy-conscious analytics: allowlisted event properties and attribution, origin-only referrers, redacted share paths, and removal of browser session replay. New first-touch and latest campaign information is retained in the browser for up to 90 days. Existing server event data is not deleted or subject to a new retention job.
+1. Privacy-conscious analytics: allowlisted event properties and attribution, origin-only referrers, redacted share paths, and removal of browser session replay. First-touch and latest campaign information stops being used after 90 days and is removed from browser storage on the next visit. Existing server event data is not deleted or subject to a new retention job.
 2. More defensible measurement: conservative one-browser/one-account linkage for reporting only, ordered same-session funnel comparisons, and explicit unavailable billing values when Stripe is unavailable. These are observational associations, not proof of causation.
 3. Growth dashboard: clearer estimates and per-1,000 units, 24-hour option, missing-session disclosure, and an aggregate creative CSV export. Existing server-side administrator authorization is preserved.
 4. Acquisition: `/instagram`, `/youtube` and `/try` redirect to the existing guest-enabled social experience while preserving campaign parameters. These are aliases, not separate content-matched landing pages.
