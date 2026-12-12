@@ -1,4 +1,5 @@
 'use client';
+import { PassStatus, usePassStatus } from '@/components/PassStatus';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -23,6 +24,7 @@ type Subscription = {
 
 export default function BillingPage() {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
+  const pass = usePassStatus(user?.id);
   const [subscription, setSubscription] = useState<Subscription>(null);
   const [loading, setLoading] = useState(true);
   const [billingError, setBillingError] = useState(false);
@@ -128,7 +130,7 @@ export default function BillingPage() {
           Billing & Receipts
         </h1>
 
-        {subscription ? (
+        {!pass || pass.failed || pass.end ? <PassStatus status={pass} /> : subscription ? (
           <div className="space-y-6">
             {billingNeedsAttention && (
               <div role="status" className="rounded-2xl border border-amber-300/40 bg-amber-950/50 p-4 text-sm text-amber-100">

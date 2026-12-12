@@ -10,6 +10,19 @@ export type ChangelogEntry = {
 // Add new entries at the TOP of this array (newest first)
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '4.12.0',
+    date: '2026-12-12',
+    title: 'Pro for 72 hours. No subscription.',
+    description: 'Need help with a few conversations, not another monthly bill? Start a Weekend Pass any day for $3.99.',
+    type: 'feature',
+    highlights: [
+      'Your 72 hours start at payment. When the pass ends, you return to Free without another charge.',
+      'Choose the pass in Coach or on the pricing page. Review your choice before paying.',
+      'See when your pass ends in Coach, Profile and Billing, in your local time.',
+      'Free still includes three uses per rolling 24 hours, shared between replies and Coach.',
+    ],
+  },
+  {
     version: '4.11.0',
     date: '2026-11-20',
     title: 'A More Personal Coach',

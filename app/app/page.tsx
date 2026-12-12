@@ -703,7 +703,7 @@ export default function AppPage() {
   const [showPaywall, setShowPaywall] = useState(false);
   // When the next free use comes back, so the upgrade sheet can say so.
   const [nextFreeAt, setNextFreeAt] = useState<string | null>(null);
-  const [upgradePlan, setUpgradePlan] = useState<UpgradePlanChoice>('annual');
+  const [upgradePlan, setUpgradePlan] = useState<UpgradePlanChoice>('weekend');
   const [upgradeTrigger, setUpgradeTrigger] = useState<'free_limit' | 'deep_analysis'>('free_limit');
   useEffect(() => {
     // The limit is usually hit mid-session, after usage was first loaded: refresh the reset time.
@@ -716,6 +716,7 @@ export default function AppPage() {
     return () => { active = false; };
   }, [showPaywall]);
   const [usageLimit, setUsageLimit] = useState(FREE_REPLY_LIMIT);
+  const [passEnd, setPassEnd] = useState('');
   const [isPro, setIsPro] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [trialDaysLeft, setTrialDaysLeft] = useState<number | null>(null);
@@ -1016,6 +1017,7 @@ export default function AppPage() {
           // Check if user is Pro (unlimited or has active subscription)
           if (data.isPro) {
             setIsPro(true);
+            if (data.passExpires) setPassEnd(data.passExpires);
           }
           if (data.trialDaysLeft !== undefined && data.trialDaysLeft !== null) {
             setTrialDaysLeft(data.trialDaysLeft);
@@ -1789,14 +1791,14 @@ export default function AppPage() {
 
 
   // Handle Stripe checkout
-  const handleCheckout = async (plan: 'monthly' | 'weekly' | 'annual') => {
+  const handleCheckout = async (plan: UpgradePlanChoice) => {
     const source = isSocialTraffic.current ? 'social' : 'organic';
     track('upgrade_clicked', { plan, source, from: 'app_paywall' });
     // Require login before checkout
     if (!userId) {
       track('signup_started', { from: 'paywall', plan, source });
       // Carry the chat through sign-up so they come straight back to it, on the plan they picked.
-      const choice = plan === 'monthly' ? 'monthly' : 'annual';
+      const choice = plan;
       savePendingCoach({
         messages: strategyChatHistory.map(serializeCoachMessage),
         threadText: extractedThread,
@@ -1837,7 +1839,7 @@ export default function AppPage() {
         track('checkout_failed', { plan, source, from: 'app_paywall', reason: data.error || 'missing_url' });
         toast({
           title: 'Error',
-          description: 'Failed to start checkout',
+          description: data.error || 'Failed to start checkout',
           variant: 'destructive',
         });
       }
@@ -1943,7 +1945,8 @@ export default function AppPage() {
         </div>
 
         {/* Trial Banner - shows for invite/beta trial users */}
-        {isPro && trialDaysLeft !== null && (
+        {passEnd && <a href="/billing" className="block text-center text-xs text-brand py-2">Weekend Pass until {new Date(passEnd).toLocaleString()} · No renewal</a>}
+        {isPro && !passEnd && trialDaysLeft !== null && (
           <div className={`mb-4 p-4 rounded-2xl backdrop-blur border transition-all duration-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
             trialDaysLeft <= 1 
               ? 'bg-gradient-to-r from-red-500/20 to-orange-500/20 border-red-500/30'

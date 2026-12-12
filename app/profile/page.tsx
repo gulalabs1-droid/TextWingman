@@ -1,4 +1,5 @@
 'use client';
+import { PassStatus, usePassStatus } from '@/components/PassStatus';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -35,6 +36,7 @@ type StyleStats = {
 
 export default function ProfilePage() {
   const [user, setUser] = useState<User | null>(null);
+  const pass = usePassStatus(user?.id);
   const [subscription, setSubscription] = useState<Subscription>(null);
   const [entitlement, setEntitlement] = useState<Entitlement>(null);
   const [styleStats, setStyleStats] = useState<StyleStats>(null);
@@ -189,8 +191,8 @@ export default function ProfilePage() {
     toast({ title: 'Signed out', description: 'See you next time!' });
   };
 
-  const isPro = entitlement?.tier === 'pro' || entitlement?.tier === 'elite' || subscription?.status === 'active' || subscription?.status === 'trialing';
-  const planLabel = entitlement?.tier === 'elite' ? 'Owner' : entitlement?.tier === 'pro' ? 'Pro' : (subscription?.status === 'active' || subscription?.status === 'trialing') ? (subscription?.status === 'trialing' ? 'Trial' : 'Pro') : 'Free';
+  const isPro = Boolean(pass?.end) || entitlement?.tier === 'pro' || entitlement?.tier === 'elite' || subscription?.status === 'active' || subscription?.status === 'trialing';
+  const planLabel = pass?.end ? 'Weekend Pass' : !pass || pass.failed ? 'Checking' : entitlement?.tier === 'elite' ? 'Owner' : entitlement?.tier === 'pro' ? 'Pro' : (subscription?.status === 'active' || subscription?.status === 'trialing') ? (subscription?.status === 'trialing' ? 'Trial' : 'Pro') : 'Free';
   const planGradient = entitlement?.tier === 'elite' ? 'from-yellow-500 to-orange-500' : isPro ? 'from-emerald-500 to-cyan-500' : 'from-brand to-brand';
 
   if (loading) {
@@ -278,7 +280,7 @@ export default function ProfilePage() {
             </div>
 
             {/* Plan banner */}
-            {entitlement?.tier === 'elite' ? (
+            {!pass || pass.failed || pass.end ? <PassStatus status={pass} /> : entitlement?.tier === 'elite' ? (
               <div className="rounded-2xl p-4 border border-yellow-500/25 bg-yellow-500/10 flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-500 to-orange-500 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(251,191,36,0.3)]"><Crown className="h-5 w-5 text-white" /></div>
                 <div><p className="text-yellow-300 font-black text-sm">Owner Access</p><p className="text-white/60 text-xs">Full access to everything</p></div>
@@ -292,12 +294,12 @@ export default function ProfilePage() {
                 {subscription && <span className="text-emerald-300/60 text-xs font-bold">{subscription.plan_type === 'monthly' ? `${PLAN_PRICES.monthly.displayAmount}/mo` : subscription.plan_type === 'weekly' ? `${PLAN_PRICES.weekly.displayAmount}/wk` : subscription.plan_type === 'annual' ? `${PLAN_PRICES.annual.displayAmount}/yr` : 'Plan unavailable'}</span>}
               </div>
             ) : (
-              <Link href="/#pricing" className="rounded-2xl p-4 border border-brand/20 bg-brand/10 flex items-center justify-between group hover:border-brand/40 transition-all">
+              <Link href="/pricing" className="rounded-2xl p-4 border border-brand/20 bg-brand/10 flex items-center justify-between group hover:border-brand/40 transition-all">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(211,255,104,0.18)]"><Zap className="h-5 w-5 text-brand-ink" /></div>
                   <div><p className="text-brand font-black text-sm">Upgrade to Pro</p><p className="text-white/60 text-xs">Unlimited replies + strategy</p></div>
                 </div>
-                <span className="text-brand font-black text-sm">{PLAN_PRICES.monthly.displayAmount}/mo →</span>
+                <span className="text-brand font-black text-sm">From $3.99 →</span>
               </Link>
             )}
 
