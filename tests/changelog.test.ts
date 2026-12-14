@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import { CHANGELOG, CURRENT_VERSION, LATEST_UPDATE } from '../lib/changelog';
 
 test('the latest release notes describe the Weekend Pass', () => {
-  assert.equal(CURRENT_VERSION, '4.13.0');
+  assert.equal(CURRENT_VERSION, '5.0.0');
   assert.equal(LATEST_UPDATE, CHANGELOG[0]);
   assert.equal(LATEST_UPDATE.date, '2026-12-14');
-  assert.match(LATEST_UPDATE.highlights.join(' '), /without using a free reply/);
+  assert.match(LATEST_UPDATE.description, /Instant, Auto or Thinking/);
+  assert.match(CHANGELOG.find(entry => entry.version === '4.13.0')!.highlights.join(' '), /without using a free reply/);
   const pass = CHANGELOG.find(entry => entry.version === '4.12.0')!;
   assert.ok(pass.description.includes('$3.99'));
   assert.match(pass.highlights.join(' '), /72 hours start at payment.*without another charge/i);

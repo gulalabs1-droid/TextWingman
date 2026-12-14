@@ -13,6 +13,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 export type StyleSummary = {
+  emojiRate?: number;
   samples: number;
   avgWords: number;
   /** Average share of lowercase letters, 0–1. Normal capitalization is already ~0.95. */
@@ -77,6 +78,7 @@ export function styleFromLocalDNA(value: unknown): StyleSummary | null {
   return {
     samples: Math.round(samples),
     avgWords,
+    ...(typeof dna.emoji_rate === 'number' ? { emojiRate: clamp(dna.emoji_rate, 0, 1) ?? 0 } : {}),
     lowercase: clamp(dna.lowercase_rate, 0, 1) ?? 0.95,
     questionRate: clamp(dna.question_rate, 0, 1) ?? 0,
     exclamationRate: clamp(dna.exclamation_rate, 0, 1) ?? 0,
@@ -84,6 +86,8 @@ export function styleFromLocalDNA(value: unknown): StyleSummary | null {
 }
 
 type OutcomeRow = {
+  reply_id?: string;
+  context?: string | null;
   event_type: string;
   tone: string | null;
   outcome: string | null;
@@ -92,6 +96,17 @@ type OutcomeRow = {
 
 /** Builds the style summary and what-works record from stored learning events. */
 export function summarizeLearning(rows: OutcomeRow[]): Pick<CoachProfile, 'style' | 'works' | 'doesNot'> {
+  // Input is newest first. A copy, edit and send of one choice are not three samples.
+  const seen = new Set<string>();
+  rows = rows.filter(row => {
+    if (!row.reply_id) return true;
+    const outcome = row.event_type === 'outcome_reported';
+    if (!outcome && typeof row.style_signals?.word_count !== 'number') return false;
+    const key = (outcome ? 'result:' : 'style:') + row.reply_id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const signals = rows
     .filter(row => row.event_type === 'copied' || row.event_type === 'edited' || row.event_type === 'sent_confirmed')
     .map(row => row.style_signals || {})
@@ -103,6 +118,7 @@ export function summarizeLearning(rows: OutcomeRow[]): Pick<CoachProfile, 'style
       signals.reduce((sum, s) => sum + pick(s), 0) / signals.length;
     style = {
       samples: signals.length,
+      ...(signals.every(s => typeof s.emoji_count === 'number') ? { emojiRate: mean(s => Number(s.emoji_count) > 0 ? 1 : 0) } : {}),
       avgWords: Math.round(mean(s => Number(s.word_count) || 0) * 10) / 10,
       lowercase: Math.round(mean(s => clamp(s.lowercase_ratio, 0, 1) ?? 0.95) * 100) / 100,
       questionRate: Math.round(mean(s => (Number(s.question_count) > 0 ? 1 : 0)) * 100) / 100,
@@ -151,6 +167,8 @@ export function describeStyle(style: StyleSummary): string | null {
   else if (style.questionRate <= 0.15) traits.push('rarely asks questions');
   if (style.exclamationRate >= 0.4) traits.push('uses exclamation marks often');
   else if (style.exclamationRate <= 0.05) traits.push('never uses exclamation marks');
+  if (style.emojiRate != null && style.emojiRate >= 0.5) traits.push('often uses a single emoji');
+  if (style.emojiRate === 0) traits.push('prefers no emoji');
   return traits.join(', ');
 }
 
@@ -190,7 +208,7 @@ function getSupabaseAdmin() {
  * Loads the profile for one Coach request. Signed-in learning history wins
  * over the browser's local copy because it follows the person across devices.
  */
-export async function loadCoachProfile(userId: string | null, input: CoachProfileInput | null | undefined): Promise<CoachProfile> {
+export async function loadCoachProfile(userId: string | null, input: CoachProfileInput | null | undefined, context?: string): Promise<CoachProfile> {
   const profile: CoachProfile = {
     name: null,
     localTime: formatLocalTime(input?.timeZone),
@@ -206,7 +224,7 @@ export async function loadCoachProfile(userId: string | null, input: CoachProfil
     const [person, learning] = await Promise.all([
       db.from('profiles').select('full_name').eq('id', userId).maybeSingle(),
       db.from('reply_outcomes')
-        .select('event_type, tone, outcome, style_signals')
+        .select('reply_id, context, event_type, tone, outcome, style_signals')
         .eq('user_id', userId)
         .in('event_type', ['copied', 'edited', 'sent_confirmed', 'outcome_reported'])
         .order('created_at', { ascending: false })
@@ -214,8 +232,10 @@ export async function loadCoachProfile(userId: string | null, input: CoachProfil
     ]);
     profile.name = cleanFirstName(person.data?.full_name);
     if (!learning.error && learning.data) {
-      const summary = summarizeLearning(learning.data as OutcomeRow[]);
-      profile.style = summary.style || profile.style;
+      const rows = learning.data as OutcomeRow[];
+      const category = context === 'not specified' ? 'crush' : context;
+      const summary = summarizeLearning(category ? rows.filter(row => (row.context || 'crush') === category) : rows);
+      profile.style = summary.style || summarizeLearning(rows).style || profile.style;
       profile.works = summary.works;
       profile.doesNot = summary.doesNot;
     }

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, createContext, useContext } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { chooseEngine, coachMode, type CoachEngine, type CoachMode } from '@/lib/coach-routing';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
@@ -141,6 +142,7 @@ type StrategyChatMessage = {
   orchestration?: OrchestrateResult | null;
   images?: string[];
   generationId?: string;
+  engine?: CoachEngine;
   // The conversation read from this message's screenshot(s), so a saved chat keeps it.
   threadText?: string;
 };
@@ -736,6 +738,10 @@ export default function AppPage() {
   // Once someone picks "who is it" themselves in a chat, detection stops overriding it.
   const contextPickedInChat = useRef(false);
   const [strategyChatLoading, setStrategyChatLoading] = useState(false);
+  const [replyMode, setReplyMode] = useState<CoachMode>('auto');
+  useEffect(() => {
+    try { setReplyMode(coachMode(sessionStorage.getItem('tw-coach-mode'))); } catch { /* optional */ }
+  }, []);
   const [extractedThread, setExtractedThread] = useState('');
   const [expandedCoachTrace, setExpandedCoachTrace] = useState<number | null>(null);
   const [coachCopiedId, setCoachCopiedId] = useState<string | null>(null);
@@ -757,7 +763,6 @@ export default function AppPage() {
   const coachCardRef = useRef<HTMLDivElement>(null);
   const coachSaveTimer = useRef<NodeJS.Timeout | null>(null);
   const [activeCoachSessionId, setActiveCoachSessionId] = useState<string | null>(null);
-  const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const isSocialTraffic = useRef(false);
   const isCultureDraft = useRef(false);
   const cultureDraftTracked = useRef(false);
@@ -778,18 +783,7 @@ export default function AppPage() {
 
 
 
-  // ── Dynamic placeholder rotation ──────────────────────
-  const SMART_PLACEHOLDERS = [
-    'Ask anything or paste a message...',
-    'Decode why they sent "k."...',
-    'What should I reply to this?',
-    'Is this a good sign or bad?',
-    'Help me start something new...',
-    'Am I overthinking this?',
-    'How do I bring this up with my coworker?',
-    'My friend went cold — what do I say?',
-    'How do I follow up without being pushy?',
-  ];
+
 
   // Auto-resize coach textarea when input changes. Only steal focus when the
   // input was set programmatically (chip tap, Smart Preview) — re-focusing on
@@ -799,7 +793,7 @@ export default function AppPage() {
     const el = coachTextareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+    el.style.height = strategyChatInput ? Math.min(el.scrollHeight, 120) + 'px' : '46px';
     if (strategyChatInput.trim() && document.activeElement !== el) el.focus();
   }, [strategyChatInput]);
 
@@ -840,14 +834,7 @@ export default function AppPage() {
     };
   }, [usageCount, isPro, trialDaysLeft, strategyChatHistory.length, userId]);
 
-  // Rotate placeholder text every 4s when input is empty
-  useEffect(() => {
-    if (strategyChatInput.trim()) return;
-    const timer = setInterval(() => {
-      setPlaceholderIdx(prev => (prev + 1) % SMART_PLACEHOLDERS.length);
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [strategyChatInput, SMART_PLACEHOLDERS.length]);
+
 
   // ── Short-form / paid-traffic entry: capture attribution, force Fast mode, prefill message ──
   useEffect(() => {
@@ -1336,7 +1323,7 @@ export default function AppPage() {
   };
 
   // One "generated" event per Coach answer that contains replies someone could send.
-  const logCoachGenerated = (engine: 'fast' | 'verified' | 'deep', replyCount: number): string => {
+  const logCoachGenerated = (engine: CoachEngine, replyCount: number): string => {
     const runId = createReplyGenerationId();
     sendReplyLearningEvent({
       event: 'generated',
@@ -1349,12 +1336,13 @@ export default function AppPage() {
   };
 
   // Copying a Coach reply is a real choice: it feeds Style DNA and lets us ask whether it worked.
-  const copyCoachText = (
+  const copyCoachText = async (
     text: string,
     id: string,
     learn?: { msg: StrategyChatMessage; index: number; slot: string; tone: string },
   ) => {
-    navigator.clipboard.writeText(text);
+    try { await navigator.clipboard.writeText(text); }
+    catch { toast({ title: 'Select the reply and copy it manually.' }); return; }
     if (navigator.vibrate) navigator.vibrate(30);
     setCoachCopiedId(id);
     setTimeout(() => setCoachCopiedId(null), 2000);
@@ -1363,6 +1351,7 @@ export default function AppPage() {
       return;
     }
     const runId = learn.msg.generationId || (coachRunIds.current[learn.index] ||= createReplyGenerationId());
+    const relationship = selectedContext || 'crush';
     const replyId = replyIdFor(runId, learn.slot);
     if (coachCopiedReplies.current[replyId] !== text) {
       coachCopiedReplies.current[replyId] = text;
@@ -1374,22 +1363,22 @@ export default function AppPage() {
           generationId: runId,
           replyId,
           tone: learn.tone,
-          context: selectedContext,
+          context: relationship,
           styleSignals,
-          props: { source: coachSource(), from: 'coach', engine: learn.msg.orchestration ? 'deep' : isPro ? 'verified' : 'fast', slot: learn.slot },
+          props: { source: coachSource(), from: 'coach', engine: learn.msg.engine || (learn.msg.orchestration ? 'deep' : 'unknown'), slot: learn.slot },
         });
       }
     }
     const lastUserText = [...strategyChatHistory.slice(0, learn.index)].reverse().find(m => m.role === 'user' && m.content)?.content || '';
     savePendingOutcome({ generationId: runId, replyId, tone: learn.tone, context: selectedContext || 'crush', theirMessagePreview: lastUserText });
-    setCoachOutcome({ generationId: runId, replyId, tone: learn.tone, context: selectedContext, asked: 'after_copy' });
+    setCoachOutcome({ generationId: runId, replyId, tone: learn.tone, context: relationship, asked: 'after_copy' });
   };
 
   const submitTheyReplied = (text: string) => {
-    setStrategyChatInput(`They replied: "${text}"`);
+    const followUp = `They replied: "${text}"`;
     setTheyRepliedForIdx(null);
     setTheyRepliedInput('');
-    setTimeout(() => handleStrategyChatSend(), 50);
+    void handleStrategyChatSendWithMsg(followUp);
   };
 
   const closeTheyReplied = () => {
@@ -1404,6 +1393,13 @@ export default function AppPage() {
 
   const reportCoachOutcome = (outcome: ReplyOutcome) => {
     if (!coachOutcome) return;
+    if (outcome === 'got_reply' || outcome === 'no_reply') {
+      sendReplyLearningEvent({
+        event: 'sent_confirmed', generationId: coachOutcome.generationId,
+        replyId: coachOutcome.replyId, context: coachOutcome.context, tone: coachOutcome.tone,
+        props: { source: coachSource(), from: 'coach' },
+      });
+    }
     sendReplyLearningEvent({
       event: 'outcome_reported',
       generationId: coachOutcome.generationId,
@@ -1426,10 +1422,12 @@ export default function AppPage() {
 
   // Sends one message to Coach and streams the answer into the chat as it is written.
   const requestCoachReply = async (body: Record<string, unknown>, signal?: AbortSignal): Promise<'ok' | 'limit'> => {
+    const expected = chooseEngine(replyMode, isPro, String(body.userMessage || ''));
+    setCoachPipelineStep(expected);
     const res = await fetch('/api/strategy-chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, stream: true, analytics: getAnalyticsContext(), you: coachProfileInput() }),
+      body: JSON.stringify({ ...body, coachMode: replyMode, stream: true, analytics: getAnalyticsContext(), you: coachProfileInput() }),
       signal,
     });
     if (!res.ok) {
@@ -1438,15 +1436,15 @@ export default function AppPage() {
       throw new Error(data.error || 'Failed');
     }
 
-    const withRunId = (draft: CoachDraft | null | undefined) => {
+    const withRunId = (draft: CoachDraft | null | undefined, engine: CoachEngine = expected) => {
       const count = draft ? [draft.shorter, draft.spicier, draft.softer].filter(Boolean).length : 0;
-      return count > 0 ? logCoachGenerated(isPro ? 'verified' : 'fast', count) : undefined;
+      return count > 0 ? logCoachGenerated(engine, count) : undefined;
     };
 
     if (!res.body || !res.headers.get('content-type')?.includes('ndjson')) {
       const data = await res.json();
-      const runId = withRunId(data.draft);
-      setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: data.reply, draft: data.draft, generationId: runId }]);
+      const runId = withRunId(data.draft, data.engine);
+      setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: data.reply, draft: data.draft, engine: data.engine, generationId: runId }]);
       return 'ok';
     }
 
@@ -1468,7 +1466,7 @@ export default function AppPage() {
           write({ content: text });
         } else if (event.t === 'done') {
           finished = true;
-          write({ content: event.reply, draft: event.draft, generationId: withRunId(event.draft) });
+          write({ content: event.reply, draft: event.draft, engine: event.engine, generationId: withRunId(event.draft, event.engine) });
         }
       });
       if (!finished) throw new Error('Failed');
@@ -1563,11 +1561,9 @@ export default function AppPage() {
         });
 
         try {
-          if (isPro) {
+          if (chooseEngine(replyMode, isPro, threadText, true) === 'deep') {
             // Pro: Full X2 orchestrate pipeline — 6 candidates, scored, strategy breakdown
             setCoachPipelineStep('analyzing');
-            const stepTimer = setTimeout(() => setCoachPipelineStep('generating'), 3000);
-            const stepTimer2 = setTimeout(() => setCoachPipelineStep('scoring'), 8000);
 
             const isNewConvo = strategyChatHistory.some((m) => m.orchestration || m.draft);
             const res = await fetch('/api/x2/orchestrate', {
@@ -1586,8 +1582,6 @@ export default function AppPage() {
                 you: coachProfileInput(),
               }),
             });
-            clearTimeout(stepTimer);
-            clearTimeout(stepTimer2);
 
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed');
@@ -1605,8 +1599,8 @@ export default function AppPage() {
                 });
               }
             } else {
-              const runId = data.draft ? logCoachGenerated('deep', Object.values(data.draft).filter(Boolean).length) : undefined;
-              setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: data.reply, draft: data.draft, generationId: runId }]);
+              const runId = data.draft ? logCoachGenerated('thread', Object.values(data.draft).filter(Boolean).length) : undefined;
+              setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: data.reply, draft: data.draft, engine: 'thread', generationId: runId }]);
             }
           } else {
             // Free: Use strategy-chat (single coach call)
@@ -1714,55 +1708,19 @@ export default function AppPage() {
     });
 
     try {
-      // Pro + has extracted thread from screenshot → use orchestrate for follow-ups
-      if (isPro && extractedThread) {
-        const res = await fetch('/api/x2/orchestrate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userMessage: userMsg,
-            threadText: extractedThread,
-            chatHistory: richHistory,
-            goal: 'general',
-            relationshipContext: selectedContext || 'not specified',
-            mode: 'chat',
-            analytics: getAnalyticsContext(),
-            you: coachProfileInput(),
-          }),
-          signal: controller.signal,
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed');
-        if (data.mode === 'orchestrate') {
-          const runId = logCoachGenerated('deep', data.candidates?.length || 0);
-          setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: '', orchestration: data, generationId: runId }]);
-          if (data.strategy) {
-            setStrategyData({
-              momentum: data.strategy.momentum,
-              balance: data.strategy.balance,
-              move: data.strategy.move,
-              latencyMs: data.latency?.total || 0,
-            });
-          }
-        } else {
-          const runId = data.draft ? logCoachGenerated('deep', Object.values(data.draft).filter(Boolean).length) : undefined;
-          setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: data.reply, draft: data.draft, generationId: runId }]);
-        }
-      } else {
-        // Free users or no thread — use strategy-chat
-        const result = await requestCoachReply({
-          threadContext: extractedThread,
-          strategy: strategyData,
-          context: selectedContext || 'crush',
-          chatHistory: richHistory,
-          userMessage: userMsg,
-        }, controller.signal);
-        if (result === 'limit') {
-          setShowPaywall(true);
-          setStrategyChatHistory(prev => prev.slice(0, -1));
-          setStrategyChatInput(userMsg);
-          return;
-        }
+      // Follow-ups keep screenshot context, but don't rerun six-candidate analysis.
+      const result = await requestCoachReply({
+        threadContext: extractedThread,
+        strategy: strategyData,
+        context: selectedContext || 'crush',
+        chatHistory: richHistory,
+        userMessage: userMsg,
+      }, controller.signal);
+      if (result === 'limit') {
+        setShowPaywall(true);
+        setStrategyChatHistory(prev => prev.slice(0, -1));
+        setStrategyChatInput(userMsg);
+        return;
       }
     } catch (err: any) {
       const isTimeout = err?.name === 'AbortError';
@@ -2370,9 +2328,9 @@ export default function AppPage() {
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
                       <span className="text-[13px] text-sage/70">
                         {coachPipelineStep === 'analyzing' ? 'Analyzing conversation...' :
-                         coachPipelineStep === 'generating' ? 'Writing 6 options...' :
-                         coachPipelineStep === 'scoring' ? 'Scoring & picking winner...' :
-                         'Thinking...'}
+                         coachPipelineStep === 'fast' ? 'Writing a quick reply...' :
+                         coachPipelineStep === 'preview' ? 'Thinking · Preview...' :
+                         'Thinking through the context...'}
                       </span>
                     </div>
                   </div>
@@ -2385,11 +2343,11 @@ export default function AppPage() {
           {coachOutcome && (
             <div className="shrink-0 mx-4 sm:mx-6 mt-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] px-3 py-2.5" aria-live="polite">
               <p className="text-[13px] font-bold text-cream">
-                Did they reply{coachOutcome.preview ? <> to &ldquo;{coachOutcome.preview}&rdquo;</> : null}?
+                Did you send this reply{coachOutcome.preview ? <> to &ldquo;{coachOutcome.preview}&rdquo;</> : null}?
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button onClick={() => reportCoachOutcome('got_reply')} className="min-h-10 rounded-xl border border-emerald-300/30 bg-emerald-400/15 px-3 text-xs font-bold text-emerald-100 hover:bg-emerald-400/25 active:scale-95">Yes, they replied</button>
-                <button onClick={() => reportCoachOutcome('no_reply')} className="min-h-10 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs font-bold text-sage hover:bg-white/10 active:scale-95">No reply</button>
+                <button onClick={() => reportCoachOutcome('got_reply')} className="min-h-10 rounded-xl border border-emerald-300/30 bg-emerald-400/15 px-3 text-xs font-bold text-emerald-100 hover:bg-emerald-400/25 active:scale-95">Sent · They replied</button>
+                <button onClick={() => reportCoachOutcome('no_reply')} className="min-h-10 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-xs font-bold text-sage hover:bg-white/10 active:scale-95">Sent · No reply</button>
                 {coachOutcome.asked === 'after_copy' ? (
                   <button onClick={() => setCoachOutcome(null)} className="min-h-10 px-2 text-xs font-semibold text-sage hover:text-cream">Not sent yet</button>
                 ) : (
@@ -2400,6 +2358,22 @@ export default function AppPage() {
           )}
 
           {/* ─ Context selector row ─ */}
+          <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2 sm:px-6">
+            <div role="group" aria-label="Reply mode" className="flex rounded-xl border border-line bg-panel p-1">
+              {(['instant', 'auto', 'thinking'] as const).map(value => (
+                <button key={value} type="button" aria-pressed={replyMode === value}
+                  disabled={strategyChatLoading || coachScreenshotExtracting}
+                  onClick={() => {
+                    setReplyMode(value);
+                    try { sessionStorage.setItem('tw-coach-mode', value); } catch { /* optional */ }
+                  }}
+                  className="min-h-11 rounded-lg px-2 sm:px-3 text-xs font-bold capitalize text-sage aria-pressed:bg-brand aria-pressed:text-brand-ink">
+                  {value}{value === 'thinking' && !isPro ? ' · Preview' : ''}
+                </button>
+              ))}
+            </div>
+            <span className="hidden text-xs text-sage lg:block">{replyMode === 'instant' ? 'Quick drafts' : replyMode === 'auto' ? 'Adapts to the message' : isPro ? 'Extra review for drafts' : 'Light analysis · Uses one free turn'}</span>
+          </div>
           <div className="shrink-0 px-4 sm:px-6 pt-2 sm:pt-3 pb-1">
             {/* Phones: one button that opens a sheet, so the chat keeps the vertical room. */}
             <div className="flex items-center justify-between gap-2 sm:hidden">
@@ -2470,15 +2444,10 @@ export default function AppPage() {
                 autoCorrect="on"
                 spellCheck
                 inputMode="text"
-                className="flex-1 px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.10] text-cream placeholder-white/40 text-[16px] md:text-[15px] focus:outline-none focus:border-brand/40 transition-all disabled:opacity-50 resize-none overflow-hidden leading-relaxed"
+                className="min-w-0 flex-1 px-2 sm:px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.10] text-cream placeholder-white/60 text-[16px] md:text-[15px] focus:outline-none focus:border-brand/40 transition-all disabled:opacity-50 resize-none overflow-y-auto leading-6"
                 style={{ minHeight: '44px' }}
-                placeholder={selectedContext ? (
-                  getContextCategory(selectedContext) === 'professional'
-                    ? `Ask about your ${CONTEXT_OPTIONS.find(c => c.value === selectedContext)?.label.toLowerCase()}...`
-                    : getContextCategory(selectedContext) === 'platonic'
-                    ? `Ask about your ${CONTEXT_OPTIONS.find(c => c.value === selectedContext)?.label.toLowerCase()}...`
-                    : `Ask about your ${CONTEXT_OPTIONS.find(c => c.value === selectedContext)?.label.toLowerCase()}...`
-                ) : SMART_PLACEHOLDERS[placeholderIdx]}
+                aria-label="Message to Coach"
+                placeholder="Ask or paste…"
               />
               <VoiceInputButton
                 disabled={strategyChatLoading}

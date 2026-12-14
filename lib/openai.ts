@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { parseReplyOptions } from '@/lib/reply-options';
+import { diversify, qualityRubric } from '@/lib/reply-diversity';
 import { replySafetyInstructions } from '@/lib/reply-safety';
 import { chatParams } from '@/lib/models';
 
@@ -113,11 +114,13 @@ For example, for ambiguous plans: acknowledge briefly, ask one specific clarifyi
 For a relationship mismatch: acknowledge, clarify what they mean if welcome, or ask for time to think. Never invent the user's feelings, commitments or availability.
 If someone asks for space or declines, do not reopen the conversation just to create variety. Before returning, check that each option serves a different purpose whenever appropriate.
 
-Return ONLY a JSON object with this exact structure:
+${qualityRubric}
+Return ONLY a JSON object. Include a reserve only when two options overlap, using a different safe conversational action:
 {
   "shorter": "your brief reply here",
   "spicier": "your playful reply here", 
-  "softer": "your warm reply here"
+  "softer": "your warm reply here",
+  "reserve": "one distinct alternative, or empty string"
 }`;
 }
 
@@ -140,7 +143,7 @@ export async function generateReplies(message: string, context?: string, customC
 
     const parsed = JSON.parse(responseText);
     
-    return parseReplyOptions(parsed);
+    return parseReplyOptions(safetyInstructions ? parsed : diversify(parsed));
   } catch (error) {
     console.error('Error generating replies:', error);
     throw new Error('Failed to generate replies');
@@ -186,7 +189,7 @@ export async function generateRepliesWithAgent(message: string, context?: string
       const responseText = lastMessage.content[0].text.value;
       const parsed = JSON.parse(responseText);
       
-      return parseReplyOptions(parsed);
+      return parseReplyOptions(replySafetyInstructions(message) ? parsed : diversify(parsed));
     }
 
     throw new Error('Invalid response format');
