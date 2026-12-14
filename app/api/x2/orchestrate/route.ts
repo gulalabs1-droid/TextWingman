@@ -24,6 +24,8 @@ import {
 } from "@/lib/context-category";
 import { buildRequestAnalytics, type RequestAnalytics } from "@/lib/analytics-server";
 import { chatParams } from '@/lib/models';
+import { qualityRubric, similarReply, weightedScore } from '@/lib/reply-diversity';
+import { replySafetyInstructions } from '@/lib/reply-safety';
 import { buildProfileBlock, loadCoachProfile } from '@/lib/coach-profile';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -35,7 +37,7 @@ function getSupabaseAdmin() {
   return createClient(url, key);
 }
 
-async function recordReplySuccess(userId: string, requestAnalytics: RequestAnalytics) {
+async function recordReplySuccess(userId: string, requestAnalytics: RequestAnalytics, engine: 'thread' | 'deep', started: number) {
   const admin = getSupabaseAdmin();
   if (!admin) return;
   const { error } = await admin.from('usage_logs').insert({
@@ -44,7 +46,7 @@ async function recordReplySuccess(userId: string, requestAnalytics: RequestAnaly
     user_agent: requestAnalytics.identity.userAgent,
     action: 'generate_reply',
     fingerprint: requestAnalytics.identity.fingerprint,
-    metadata: { ...requestAnalytics.metadata, outcome: 'success' },
+    metadata: { ...requestAnalytics.metadata, outcome: 'success', engine, latency_ms: Date.now() - started },
   });
   if (error) console.error('X2 usage analytics insert error:', error.message);
 }
@@ -61,6 +63,8 @@ interface ContextExtraction {
 }
 
 interface Candidate {
+  quality?: number[];
+  eligible?: boolean;
   text: string;
   style: string;
   word_count: number;
@@ -206,6 +210,7 @@ CONTEXT EXTRACTION:
 - Goal: ${goal}
 - Relationship: ${relationshipContext}
 ${profileBlock}
+${qualityRubric}
 Return ONLY valid JSON object with a "candidates" key:
 {"candidates": [${styleNames}]}`;
         })(),
@@ -257,8 +262,10 @@ SCORING (0-100 for each):
 - tone_match: does it match the intended style AND the conversation vibe? 100 = perfect match.
 - one_breath: can you read it in one breath? true/false.
 
-SELECTION CRITERIA (ranked):
-1. Word count 4-8 is ideal. Over 10 = penalize clarity by -15. Over 12 = automatic disqualification from winner.
+${qualityRubric.replace('Do not print scores.', '')}
+Return six quality ratings per candidate, each 0 to 100: relevance, naturalness, personal style, intent, progression, brevity, in that order.
+Mark any pressure, boundary violation or invented commitment ineligible. Choose a backup with a different purpose. Use these tie-breakers after the weighted score:
+1. Prefer concise replies without sacrificing meaning or boundaries.
 2. Low neediness_risk (< 20 ideal)
 3. High clarity (> 80)
 4. High forward_motion (> 70)
@@ -285,6 +292,8 @@ Return ONLY valid JSON:
       "text": "exact text from input",
       "style": "style name",
       "word_count": number,
+      "eligible": true/false,
+      "quality": [number, number, number, number, number, number],
       "scores": {
         "neediness_risk": 0-100,
         "clarity": 0-100,
@@ -306,7 +315,7 @@ Return ONLY valid JSON:
       },
     ],
     temperature: 0.3,
-    max_tokens: 1500,
+    max_tokens: 2100,
     response_format: { type: "json_object" },
   }));
 
@@ -456,7 +465,7 @@ export async function POST(req: Request) {
   }
 
   // Who Coach is talking to; loads during moderation and never fails the request.
-  const profilePromise = loadCoachProfile(user.id, body.you)
+  const profilePromise = loadCoachProfile(user.id, body.you, relationshipContext)
     .then(buildProfileBlock)
     .catch(() => "");
 
@@ -481,19 +490,23 @@ export async function POST(req: Request) {
   // Otherwise, run coaching mode
   const hasThread =
     effectiveText.includes("You:") && effectiveText.includes("Them:");
-  const shouldOrchestrate = mode === "orchestrate" || (mode !== "chat" && hasThread);
+  const safety = replySafetyInstructions(effectiveText);
+  if (safety.startsWith('BOUNDARY')) {
+    return NextResponse.json({ mode: 'coach', reply: 'They asked for space. Respect that and leave the conversation here.', latencyMs: Date.now() - startTime });
+  }
+  const shouldOrchestrate = !safety && (mode === "orchestrate" || (mode !== "chat" && hasThread));
 
   if (!shouldOrchestrate) {
     // Coaching mode — pass threadText so follow-ups have screenshot context
     const { reply, draft } = await coachResponse(
-      userMessage,
+      safety ? safety + '\n' + userMessage : userMessage,
       chatHistory,
       goal,
       relationshipContext,
       threadText?.trim() || undefined,
       await profilePromise
     );
-    await recordReplySuccess(user.id, requestAnalytics);
+    await recordReplySuccess(user.id, requestAnalytics, 'thread', startTime);
     return NextResponse.json({
       mode: "coach",
       reply,
@@ -554,7 +567,7 @@ export async function POST(req: Request) {
         effectiveText,
         profileBlock
       );
-      await recordReplySuccess(user.id, requestAnalytics);
+      await recordReplySuccess(user.id, requestAnalytics, 'thread', startTime);
       return NextResponse.json({
         mode: "coach",
         reply,
@@ -577,13 +590,29 @@ export async function POST(req: Request) {
     const criticLatency = Date.now() - criticStart;
 
     const totalLatency = Date.now() - startTime;
+    const original = criticResult.candidates || [];
+    const ranked = original.filter(c => c?.eligible === true && typeof c.text === 'string' && c.text.trim() &&
+      rawCandidates.some(input => input.text === c.text) && weightedScore(c.quality) !== null)
+      .sort((a,b) => weightedScore(b.quality)! - weightedScore(a.quality)!);
+    if (!ranked.length) {
+      const fallback = await coachResponse(userMessage, chatHistory, goal, relationshipContext, threadText, profileBlock);
+      await recordReplySuccess(user.id, requestAnalytics, 'thread', startTime);
+      return NextResponse.json({ ...fallback, mode: 'coach', latencyMs: Date.now() - startTime });
+    }
+    const best = ranked[0];
+    const backup = ranked.slice(1).find(candidate => !similarReply(best.text, candidate.text));
+    const reason = best === original[criticResult.winner_id] ? criticResult.winner_reason : best.notes;
+    criticResult.candidates = ranked;
+    criticResult.winner_id = 0;
+    criticResult.backup_id = backup ? ranked.indexOf(backup) : -1;
+    criticResult.winner_reason = reason;
 
     // Build response
     const payload = {
       mode: "orchestrate",
       // The winner and backup
       winner: criticResult.candidates?.[criticResult.winner_id] || null,
-      backup: criticResult.candidates?.[criticResult.backup_id] || null,
+      backup: backup || null,
       winner_reason: criticResult.winner_reason,
       // All candidates with scores
       candidates: criticResult.candidates,
@@ -652,7 +681,7 @@ export async function POST(req: Request) {
         });
     }
 
-    await recordReplySuccess(user.id, requestAnalytics);
+    await recordReplySuccess(user.id, requestAnalytics, 'deep', startTime);
     return NextResponse.json(payload);
   } catch (error) {
     console.error("X2 orchestrate error:", error);

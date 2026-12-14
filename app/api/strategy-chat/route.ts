@@ -11,6 +11,9 @@ import { getContextCategory, COACHING_PHILOSOPHY, DRAFT_LABELS, TONE_OPTIONS } f
 import { buildRequestAnalytics, type RequestAnalytics } from "@/lib/analytics-server";
 import { chatParams } from '@/lib/models';
 import { clipText, rateLimit, sanitizeChatHistory, tooManyRequests } from '@/lib/api-guards';
+import { chooseEngine, coachMode } from '@/lib/coach-routing';
+import { diversify, qualityRubric, repeatedSlot } from '@/lib/reply-diversity';
+import { replySafetyInstructions } from '@/lib/reply-safety';
 import { getClientIp } from '@/lib/request-identity';
 import { parseCoachReply, visibleCoachText, type CoachStreamEvent } from '@/lib/coach-stream';
 import { FREE_REPLY_LIMIT, freeLimitReached, replyUsageCutoff } from '@/lib/usage-limits';
@@ -147,16 +150,17 @@ async function verifyDrafts(
 
 Hard Rules (fail if broken):
 1. Word count ≤18 (count carefully)
-2. No emojis (none at all)
-3. No needy language ("please", "sorry", "i miss you", "why you not", "can you", "would you", "just checking", "hope you", "I was wondering")
+2. Respect the user's emoji habits.
+3. Avoid pressure. Honest apologies and polite requests are appropriate.
 4. No double questions (only one ? allowed per draft)
 5. No dead-end phrases ("lol", "idk", "maybe", "we'll see", "same", "ok" alone) unless strategy says playful/sarcasm
-6. Must invite continuation or hold frame
+6. Respect requests for distance. Do not force a follow-up.
 7. Must match strategy energy (pull_back = not eager, escalate = not withdrawn, keep_short = shorter should be 2-4 words)
 8. Must sound like a real person, not a chatbot
 9. If the other person shared something specific, at least one draft must reference it
 10. Keep the user's own voice: don't change casing, length range or punctuation habits unless a rule above requires it
 
+${qualityRubric}
 Return ONLY valid JSON:
 {"shorter": "verified or fixed text", "spicier": "verified or fixed text", "softer": "verified or fixed text"}
 
@@ -172,7 +176,7 @@ If a draft already passes all rules, return it unchanged.`,
       response_format: { type: "json_object" },
     }));
     const parsed = JSON.parse(res.choices[0].message.content || "{}");
-    // Only use verified versions if they have content
+    if (!['shorter','spicier','softer'].every(key => typeof parsed?.[key] === 'string' && parsed[key].trim())) return drafts;
     return {
       shorter: parsed.shorter || drafts.shorter,
       spicier: parsed.spicier || drafts.spicier,
@@ -184,6 +188,7 @@ If a draft already passes all rules, return it unchanged.`,
 }
 
 export async function POST(req: Request) {
+  const started = Date.now();
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -203,7 +208,11 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const { strategy, context, analytics, stream } = body || {};
   const threadContext = clipText(body?.threadContext, 12000) || '';
-  const chatHistory = sanitizeChatHistory(body?.chatHistory);
+  const recent = sanitizeChatHistory(body?.chatHistory, 40);
+  // Retain the opening request when trimming long conversations, never prior sessions.
+  const opening = recent.find(turn => turn.role === 'user');
+  const chatHistory = recent.slice(-20);
+  if (opening && !chatHistory.includes(opening)) chatHistory.unshift(opening);
   const userMessage = clipText(body?.userMessage, 6000);
 
   if (!userMessage) {
@@ -212,11 +221,15 @@ export async function POST(req: Request) {
 
   // Who Coach is talking to: name, local time, texting style, what has worked.
   // Loads alongside the usage check; it never blocks or fails a reply.
-  const profilePromise = loadCoachProfile(user?.id || null, body?.you).catch(() => null);
+  const profilePromise = loadCoachProfile(user?.id || null, body?.you, context).catch(() => null);
 
+  const preference = coachMode(body?.coachMode);
+  const engine = chooseEngine(preference, isPro, userMessage);
+  const safety = replySafetyInstructions(userMessage) || replySafetyInstructions(threadContext);
+  const thorough = engine === 'verified';
   const requestAnalytics = buildRequestAnalytics(req, analytics, 'pending', {
     mode: 'strategy_chat',
-    engine: isPro ? 'verified' : 'fast',
+    engine,
   });
   let usageLogId: string | null = null;
 
@@ -245,7 +258,7 @@ export async function POST(req: Request) {
   // ─── Context extraction (Option 2) — Pro only, runs in parallel when thread exists ───
   const hasThread = threadContext && threadContext.trim().length > 0;
   let contextData: ContextExtraction | null = null;
-  const contextPromise = hasThread && isPro
+  const contextPromise = hasThread && thorough
     ? extractContext(threadContext, context || "crush")
     : Promise.resolve(null);
 
@@ -315,22 +328,22 @@ CRITICAL RULES FOR CONVERSATION TRACKING:
 
 REPLY GENERATION RULES:
 - 3 options: ${DRAFT_LABELS[getContextCategory(context)].a.toLowerCase()} (brief/to the point), ${DRAFT_LABELS[getContextCategory(context)].b.toLowerCase()}, ${DRAFT_LABELS[getContextCategory(context)].c.toLowerCase()}
-- ≤18 words each, no emojis, sound like a real message
+- Aim for 18 words or less. Match the user's emoji habits.
 - When you produce replies, put them at the END in this exact format:
-  DRAFT: {"shorter": "...", "spicier": "...", "softer": "..."}
+  DRAFT: {"shorter": "...", "spicier": "...", "softer": "...", "reserve": "distinct safe alternative only if two drafts overlap, otherwise empty"}
 - Only include DRAFT when you're suggesting reply options they could send. Don't include it for pure coaching.
 - If the user shares a message and it clearly needs a reply, ALWAYS include a DRAFT.
 
 DRAFT QUALITY RULES (V2 — follow these EXACTLY for every draft):
-- ZERO needy language: never "please", "sorry", "i miss you", "why you not", "can you", "would you", "just checking", "hope you", "I was wondering"
+- Do not pressure anyone. Use sincere apologies or polite requests when appropriate.
 - No double questions — only one ? per draft max
 - No dead-end phrases: "lol", "idk", "maybe", "we'll see", "same", "ok" alone are garbage — unless strategy says playful/sarcasm
-- Every draft MUST invite continuation or hold frame — open a door or make a confident statement
+- Respect endings, refusals and requests for space. Never force a question.
 - ENERGY MATCHING: match their effort. If their last message is 1-4 words and they didn't ask anything, keep it SHORT (2-5 words). If they shared something real, engage with it.
 - Mirror their vibe: if they text in slang, reply in slang. Don't code-switch to formal.
 - SHORT ≠ BORING: even 2-4 word replies need personality. "bet", "you earned it", "don't have too much fun" > "ok sounds good", "that's cool", "same"
 - CONTENT ENGAGEMENT: when they share something specific, reference THAT thing. No generic responses. Show you were listening.
-- SUBTEXT: read between the lines. Stretched words ("wateveerr", "suuure") = playful, not rejection. Dismissive after vulnerability = deflection. Reply to what they FEEL, not the literal words.
+- Treat subtext as uncertain. Do not read a refusal as flirting.
 - If strategy says pull_back → drafts should NOT be eager. If escalate → don't be withdrawn. If keep_short → shorter draft should be 2-4 words MAX.
 
 STRATEGY RULES (when you have enough context):
@@ -343,7 +356,9 @@ FLOW:
 - If they ask a question → answer SPECIFICALLY, offer DRAFT if relevant
 - If they add context → factor it in, update advice
 - If they say "ok say that" / "I sent that" → acknowledge, ask what happened next
-- Keep responses punchy (2-5 sentences) unless they need a deeper breakdown`;
+- ${engine === 'fast' ? 'Lead with the answer. Keep coaching to one or two sentences.' : 'Explain the tradeoffs concisely before drafting.'}
+${qualityRubric}
+${safety}`;
 
   // Build messages array from chat history
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
@@ -353,20 +368,22 @@ FLOW:
   ];
 
   // The free path should feel immediate; Pro keeps the higher-quality model.
-  const params = chatParams(isPro ? 'deep' : 'fast', {
+  const params = chatParams(thorough ? 'deep' : engine === 'preview' ? 'reply' : 'fast', {
     messages,
     temperature: 0.75,
-    max_tokens: isPro ? 1000 : 700,
+    max_tokens: thorough ? 1000 : 700,
   });
 
   // Separate coaching from the optional DRAFT block, verify drafts for Pro, and mark the usage row successful.
   const finalize = async (raw: string) => {
     const parsed = parseCoachReply(raw);
-    let draft = parsed.draft;
+    const prior = chatHistory.filter(turn => turn.role === 'assistant')
+      .flatMap(turn => Array.from(turn.content.matchAll(/(?:Shorter|Spicier|Softer|Winner[^:]*|Backup[^:]*): "([^"\n]{1,300})"/g), match => match[1])).slice(-12);
+    let draft = parsed.draft ? diversify(safety ? { ...parsed.draft, reserve: '' } : parsed.draft, prior) : null;
     let verified = false;
 
     // ── Option 1: RuleAgent verification on drafts ──
-    if (isPro && draft && (draft.shorter || draft.spicier || draft.softer)) {
+    if (thorough && !safety && draft && (draft.shorter || draft.spicier || draft.softer)) {
       const strategyCtx = strategy
         ? `STRATEGY: ${JSON.stringify({
             momentum: strategy.momentum,
@@ -377,8 +394,9 @@ FLOW:
             constraints: strategy.move?.constraints,
           })}`
         : "STRATEGY: none provided";
-      draft = await verifyDrafts(draft, strategyCtx);
-      verified = true;
+      const checked = await verifyDrafts(draft, strategyCtx + '\nConversation data: ' + JSON.stringify([threadContext.slice(-1800), userMessage]));
+      verified = checked !== draft;
+      if (!repeatedSlot(checked) || repeatedSlot(draft)) draft = checked;
     }
 
     if (usageLogId) {
@@ -386,13 +404,14 @@ FLOW:
       if (adminDb) {
         const { error: outcomeError } = await adminDb
           .from('usage_logs')
-          .update({ metadata: { ...requestAnalytics.metadata, outcome: 'success' } })
+          .update({ metadata: { ...requestAnalytics.metadata, outcome: 'success', engine, preference,
+            verified, latency_ms: Date.now() - started, duplicate: !!draft && !!repeatedSlot(draft) } })
           .eq('id', usageLogId);
         if (outcomeError) console.error('Failed to mark strategy chat successful:', outcomeError.message);
       }
     }
 
-    return { reply: parsed.reply, draft, verified };
+    return { reply: parsed.reply, draft, verified, engine };
   };
 
   if (stream === true) {

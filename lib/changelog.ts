@@ -10,6 +10,19 @@ export type ChangelogEntry = {
 // Add new entries at the TOP of this array (newest first)
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '5.0.0',
+    date: '2026-12-14',
+    title: 'Coach at your pace',
+    description: 'Choose Instant, Auto or Thinking inside Coach. Auto is the default, and your selection stays in this tab.',
+    type: 'feature',
+    highlights: [
+      'Instant takes the short path. Auto adapts to your message and plan. Thinking gives free users a lighter preview within their existing allowance.',
+      'Pro and Weekend Pass include extra draft review in Thinking and deeper screenshot analysis in Auto and Thinking.',
+      'Coach looks for repeated suggestions and considers the conversation and your past choices when available.',
+      'Copying is not sending. Only you can tell Coach whether you sent a reply and heard back.',
+    ],
+  },
+  {
     version: '4.13.0',
     date: '2026-12-14',
     title: 'Less scrolling. More ways to reply.',

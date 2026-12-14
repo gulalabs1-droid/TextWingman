@@ -16,6 +16,7 @@ function getSupabaseAdmin() {
 }
 
 export async function POST(request: NextRequest) {
+  const started = Date.now();
   try {
     const input = await request.json().catch(() => null);
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     const requestAnalytics = buildRequestAnalytics(request, analytics, 'pending', {
       mode: 'reply',
-      engine: 'fast',
+      engine: process.env.TEXT_WINGMAN_AGENT_ID ? 'agent' : 'reply',
     });
     const requestIdentity = requestAnalytics.identity;
     const { ip, userAgent, fingerprint } = requestIdentity;
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
                 user_agent: userAgent,
                 action: 'generate_reply',
                 fingerprint,
-                metadata: { ...requestAnalytics.metadata, outcome: 'success' },
+                metadata: { ...requestAnalytics.metadata, outcome: 'success', latency_ms: Date.now() - started },
               }),
             ]);
           } catch (insertErr) {
@@ -165,7 +166,7 @@ export async function POST(request: NextRequest) {
     if (usageLog?.id) {
       const { error: outcomeError } = await supabase
         .from('usage_logs')
-        .update({ metadata: { ...pendingMetadata, outcome: 'success' } })
+        .update({ metadata: { ...pendingMetadata, outcome: 'success', latency_ms: Date.now() - started } })
         .eq('id', usageLog.id);
       if (outcomeError) console.error('Failed to mark reply usage successful:', outcomeError.message);
     }

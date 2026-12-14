@@ -4,7 +4,7 @@ export type CoachDraft = { shorter?: string; spicier?: string; softer?: string }
 
 export type CoachStreamEvent =
   | { t: 'delta'; v: string }
-  | { t: 'done'; reply: string; draft: CoachDraft | null; verified: boolean }
+  | { t: 'done'; reply: string; draft: CoachDraft | null; verified: boolean; engine?: import('./coach-routing').CoachEngine }
   | { t: 'error' };
 
 // The part of a partially streamed reply that is safe to show: the machine-readable
