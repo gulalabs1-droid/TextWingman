@@ -26,9 +26,9 @@ type Step = 'email' | 'code' | 'password' | 'signup-confirmation'
 // Until then the email contains a link, so we ask people to tap it instead of typing a code.
 const EMAIL_CODE_ENABLED = process.env.NEXT_PUBLIC_AUTH_EMAIL_CODE === 'true'
 
-const inputClass = 'mt-1.5 w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 text-base text-white placeholder-white/35 transition-colors focus:border-[#c7f75c] focus:outline-none focus:ring-4 focus:ring-[#c7f75c]/15'
-const primaryButtonClass = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#c7f75c] px-4 font-bold text-[#10180b] transition-colors hover:bg-[#dcff8e] disabled:opacity-60'
-const linkButtonClass = 'min-h-11 text-sm font-semibold text-[#c7f75c] hover:text-white disabled:opacity-50'
+const inputClass = 'mt-1.5 w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 text-base text-white placeholder-white/35 transition-colors focus:border-[#bd8bff] focus:outline-none focus:ring-4 focus:ring-[#bd8bff]/15'
+const primaryButtonClass = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#bd8bff] px-4 font-bold text-[#200932] transition-colors hover:bg-[#efadff] disabled:opacity-60'
+const linkButtonClass = 'min-h-11 text-sm font-semibold text-[#bd8bff] hover:text-white disabled:opacity-50'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -206,7 +206,7 @@ export default function LoginPage() {
       ? <>We sent a code to <span className="font-semibold text-white">{email.trim()}</span>. Copy it and paste it here. Keep this page open.</>
       : <>We sent a link to <span className="font-semibold text-white">{email.trim()}</span>. Tap it to finish. You&apos;ll be signed in right away.</>
     : step === 'password'
-      ? mode === 'signin' ? 'Sign in to pick up where you left off.' : 'Create a password and confirm your email to continue.'
+      ? mode === 'signin' ? 'Sign in to pick up where you left off.' : 'Confirm your email after signup, or use the email link below.'
       : mode === 'signin'
         ? `Enter your email and we will send you a sign-in ${EMAIL_CODE_ENABLED ? 'code' : 'link'}. No password needed.`
         : isReplySaveFlow
@@ -214,16 +214,16 @@ export default function LoginPage() {
           : redirectUrl && selectedPlan ? 'Create an account to review your selected plan.' : 'Save your conversations and come back when they answer.'
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#0b100c] p-4 text-white">
-      <div aria-hidden="true" className="pointer-events-none fixed -top-40 left-1/2 h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-[#a0e23d]/[0.07] blur-3xl" />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#0e0c11] p-4 text-white">
+      <div aria-hidden="true" className="pointer-events-none fixed -top-40 left-1/2 h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-[#c465ff]/[0.07] blur-3xl" />
       <Link href="/" aria-label="Text Wingman home" className="relative mb-7 inline-flex items-center gap-2.5 text-lg font-bold tracking-tight">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#c7f75c] text-[#10180b]"><Send className="h-5 w-5" strokeWidth={2.4} /></span>
-        <span>text<span className="text-[#c7f75c]">wingman</span><span className="text-white/45">.app</span></span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#bd8bff] text-[#200932]"><Send className="h-5 w-5" strokeWidth={2.4} /></span>
+        <span>text<span className="text-[#bd8bff]">wingman</span><span className="text-white/45">.app</span></span>
       </Link>
 
-      <main className="relative w-full max-w-md space-y-5 rounded-3xl border border-[#c7f75c]/15 bg-[#151c16] p-6 shadow-2xl sm:p-8">
+      <main className="relative w-full max-w-md space-y-5 rounded-3xl border border-[#bd8bff]/15 bg-[#19161e] p-6 shadow-2xl sm:p-8">
         {(step === 'email' || step === 'password') && redirectUrl && selectedPlan && (
-          <p className="rounded-xl border border-[#c7f75c]/20 bg-[#c7f75c]/[0.07] p-3 text-center text-sm text-[#e0f4be]">
+          <p className="rounded-xl border border-[#bd8bff]/20 bg-[#bd8bff]/[0.07] p-3 text-center text-sm text-[#ebccff]">
             {selectedPlan === 'weekend' ? 'Review your $3.99 Weekend Pass after sign-in. 72 hours from payment, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
           </p>
         )}
@@ -303,7 +303,7 @@ export default function LoginPage() {
               </div>
             )}
             <button type="submit" disabled={isLoading} className={primaryButtonClass}>
-              {isLoading ? <><Loader2 className="h-4 w-4 animate-spin" /> {mode === 'signup' ? 'Creating account…' : 'Signing in…'}</> : <>{mode === 'signup' ? 'Create free account' : 'Sign in'} <ArrowUpRight className="h-4 w-4" /></>}
+              {isLoading ? <><Loader2 className="h-4 w-4 animate-spin" /> {mode === 'signup' ? 'Creating account…' : 'Signing in…'}</> : <>{mode === 'signup' ? selectedPlan === 'weekend' ? 'Create account to review pass' : 'Create free account' : 'Sign in'} <ArrowUpRight className="h-4 w-4" /></>}
             </button>
             <button type="button" onClick={() => goToStep('email')} className={`${linkButtonClass} w-full`}>{mode === 'signin' ? 'Use an email link instead' : 'Continue with an email link instead'}</button>
           </form>
@@ -325,7 +325,7 @@ export default function LoginPage() {
           <div className="space-y-2 border-t border-white/[0.08] pt-4 text-center text-sm text-white/55">
             <p>
               {mode === 'signup' ? 'Already have an account? ' : 'New here? '}
-              <button type="button" onClick={switchMode} className="-my-3 inline-flex min-h-11 items-center px-1 font-semibold text-[#c7f75c] hover:text-white">
+              <button type="button" onClick={switchMode} className="-my-3 inline-flex min-h-11 items-center px-1 font-semibold text-[#bd8bff] hover:text-white">
                 {mode === 'signup' ? 'Sign in' : 'Create a free account'}
               </button>
             </p>

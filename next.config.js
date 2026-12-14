@@ -12,6 +12,15 @@ const nextConfig = {
   compress: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  async redirects() {
+    // Only public entry points. Keep existing auth callbacks and API traffic intact.
+    return ['', 'tiktok', 'instagram', 'youtube', 'try', 'pricing', 'features', 'guides'].map(path => ({
+      source: '/' + path,
+      has: [{ type: 'host', value: 'gula-agents2\\.vercel\\.app' }],
+      destination: 'https://textwingman.app/' + path,
+      permanent: false,
+    }));
+  },
   // Security headers
   async headers() {
     return [

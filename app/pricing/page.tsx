@@ -115,11 +115,11 @@ export default function PricingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0f0c] relative overflow-hidden">
+    <div className="min-h-screen bg-[#100b1c] relative overflow-hidden">
       {/* Ambient background */}
       <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] rounded-full bg-[#b4fe57]/[0.07] blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-[#5f9745]/[0.06] blur-[120px]" />
+        <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] rounded-full bg-[#ce97ff]/[0.07] blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-[#7e4fb1]/[0.06] blur-[120px]" />
       </div>
 
       {/* Header */}
@@ -130,8 +130,8 @@ export default function PricingPage() {
             <span className="hidden text-sm font-medium sm:inline">{user ? 'Dashboard' : 'Home'}</span>
           </Link>
           <Link href="/" aria-label="Text Wingman home" className="inline-flex items-center gap-2 whitespace-nowrap text-base font-bold tracking-tight sm:text-lg">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#d3ff68] text-[#10180b]"><Send className="h-5 w-5" strokeWidth={2.4} /></span>
-            <span>text<span className="text-[#d3ff68]">wingman</span><span className="text-white/45">.app</span></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#d0a7ff] text-[#200932]"><Send className="h-5 w-5" strokeWidth={2.4} /></span>
+            <span>text<span className="text-[#d0a7ff]">wingman</span><span className="text-white/45">.app</span></span>
           </Link>
           <div>
             {!checkingAuth && (
@@ -153,15 +153,15 @@ export default function PricingPage() {
             <div role="alert" className="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center">
               <h1 className="text-xl font-black text-white">We couldn&apos;t check your plan.</h1>
               <p className="mt-3 text-sm text-white/60">Please try again before starting checkout.</p>
-              <button type="button" onClick={() => window.location.reload()} className="mt-5 min-h-12 rounded-xl bg-[#d3ff68] px-6 font-bold text-[#10180b]">Try again</button>
+              <button type="button" onClick={() => window.location.reload()} className="mt-5 min-h-12 rounded-xl bg-[#d0a7ff] px-6 font-bold text-[#200932]">Try again</button>
             </div>
           ) : (<>
           {/* Pro User View */}
           {isPro ? (
             <div className="text-center mb-12">
-              <div className="inline-flex items-center gap-2 bg-[#d3ff68]/10 px-4 py-2 rounded-full mb-6 border border-[#d3ff68]/20">
-                <CheckCircle2 className="h-4 w-4 text-[#d3ff68]" />
-                <span className="text-[#d3ff68] font-bold text-sm">Pro access active</span>
+              <div className="inline-flex items-center gap-2 bg-[#d0a7ff]/10 px-4 py-2 rounded-full mb-6 border border-[#d0a7ff]/20">
+                <CheckCircle2 className="h-4 w-4 text-[#d0a7ff]" />
+                <span className="text-[#d0a7ff] font-bold text-sm">Pro access active</span>
               </div>
               <h1 className="text-4xl md:text-5xl font-black text-white mb-4">
                 You&apos;re Pro.
@@ -170,38 +170,38 @@ export default function PricingPage() {
                 Unlimited access to Coach Mode, Intel, Strategy, and the verified pipeline.
               </p>
               
-              <div className="bg-[#171f19] border border-[#465b48] rounded-3xl p-8 max-w-md mx-auto">
+              <div className="bg-[#271c3a] border border-[#524761] rounded-3xl p-8 max-w-md mx-auto">
                 <div className="flex items-center justify-center gap-2 mb-6">
-                  <Sparkles className="h-5 w-5 text-[#d3ff68]" />
+                  <Sparkles className="h-5 w-5 text-[#d0a7ff]" />
                   <h2 className="text-xl font-black text-white">Your Pro Benefits</h2>
                 </div>
                 <ul className="space-y-3 text-left mb-6">
                   <li className="flex items-center gap-3 text-white/80 text-sm">
-                    <Check className="h-4 w-4 text-[#d3ff68] flex-shrink-0" />
+                    <Check className="h-4 w-4 text-[#d0a7ff] flex-shrink-0" />
                     Unlimited replies + Coach Mode
                   </li>
                   <li className="flex items-center gap-3 text-white/80 text-sm">
-                    <Check className="h-4 w-4 text-[#d3ff68] flex-shrink-0" />
+                    <Check className="h-4 w-4 text-[#d0a7ff] flex-shrink-0" />
                     Intel sidebar — health, risk, timing
                   </li>
                   <li className="flex items-center gap-3 text-white/80 text-sm">
-                    <Check className="h-4 w-4 text-[#d3ff68] flex-shrink-0" />
+                    <Check className="h-4 w-4 text-[#d0a7ff] flex-shrink-0" />
                     V2 Verified pipeline + Strategy
                   </li>
                   <li className="flex items-center gap-3 text-white/80 text-sm">
-                    <Check className="h-4 w-4 text-[#d3ff68] flex-shrink-0" />
+                    <Check className="h-4 w-4 text-[#d0a7ff] flex-shrink-0" />
                     Simulated outcomes + confidence scores
                   </li>
                   <li className="flex items-center gap-3 text-white/80 text-sm">
-                    <Check className="h-4 w-4 text-[#d3ff68] flex-shrink-0" />
+                    <Check className="h-4 w-4 text-[#d0a7ff] flex-shrink-0" />
                     Unlimited decodes, openers &amp; revives
                   </li>
                 </ul>
                 <p className="text-white/30 text-xs mb-4">
-                  Plan: <span className="text-[#d3ff68] font-bold capitalize">{passEnd ? 'Weekend Pass' : planType || 'Pro'}</span>
+                  Plan: <span className="text-[#d0a7ff] font-bold capitalize">{passEnd ? 'Weekend Pass' : planType || 'Pro'}</span>
                 </p>
                 {passEnd && <p className="mb-4 text-sm text-white/80">Pro until {passEnd} (local time). No renewal. Then you return to Free.</p>}
-                <Link href="/app" className="block w-full py-3.5 bg-[#d3ff68] text-[#10180b] font-black text-sm rounded-xl hover:bg-[#e4ffad] transition-colors text-center">
+                <Link href="/app" className="block w-full py-3.5 bg-[#d0a7ff] text-[#200932] font-black text-sm rounded-xl hover:bg-[#ebd6ff] transition-colors text-center">
                   Open Coach →
                 </Link>
                 {planType && <Link href="/billing" className="mt-3 inline-block min-h-11 px-3 py-3 text-sm font-semibold text-white/65 hover:text-white">View billing</Link>}
@@ -209,12 +209,12 @@ export default function PricingPage() {
             </div>
           ) : (
             <div className="text-center mb-12">
-              <div className="inline-flex items-center gap-2 bg-[#d3ff68]/10 px-4 py-2 rounded-full mb-6 border border-[#d3ff68]/20">
-                <Crown className="h-4 w-4 text-[#d3ff68]" />
-                <span className="text-[#d3ff68] font-bold text-sm">PLANS FOR YOUR NEXT MOVE</span>
+              <div className="inline-flex items-center gap-2 bg-[#d0a7ff]/10 px-4 py-2 rounded-full mb-6 border border-[#d0a7ff]/20">
+                <Crown className="h-4 w-4 text-[#d0a7ff]" />
+                <span className="text-[#d0a7ff] font-bold text-sm">PLANS FOR YOUR NEXT MOVE</span>
               </div>
               <h1 className="text-4xl md:text-5xl font-black text-white mb-4">
-                Say less. <span className="text-[#d3ff68]">Text better.</span>
+                Say less. <span className="text-[#d0a7ff]">Text better.</span>
               </h1>
               <p className="text-lg text-white/50">
                 Get reply ideas, follow-up suggestions, and a coach to help you think through your next move.
@@ -225,7 +225,7 @@ export default function PricingPage() {
 
           <div className="flex flex-col">
           {!isPro && returningForTrial && (
-            <div role="status" className="mx-auto mb-10 max-w-2xl rounded-3xl border border-[#56694a] bg-[#1b281a] p-6 text-center text-sm text-white/80">
+            <div role="status" className="mx-auto mb-10 max-w-2xl rounded-3xl border border-[#604f73] bg-[#221a2c] p-6 text-center text-sm text-white/80">
               New Pro trials are temporarily unavailable. You can use the free plan or choose a paid plan below. No payment will start until you confirm it at checkout.
             </div>
           )}
@@ -233,21 +233,21 @@ export default function PricingPage() {
           {/* Pricing Cards */}
           {!isPro && (
           <><h2 className="sr-only">Choose a plan</h2>
-          <section className="mx-auto mb-8 flex w-full max-w-5xl flex-col gap-5 rounded-3xl border border-[#d3ff68]/50 bg-[#151e17] p-6 sm:flex-row sm:items-center sm:justify-between">
+          <section className="mx-auto mb-8 flex w-full max-w-5xl flex-col gap-5 rounded-3xl border border-[#d0a7ff]/50 bg-[#20152f] p-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              {selectedPlan === 'weekend' && <p className="mb-1 text-xs font-bold tracking-widest text-[#d3ff68]">SELECTED PLAN</p>}
-              <h3 className="text-2xl font-black text-white">Weekend Pass <span className="text-[#d3ff68]">$3.99 once</span></h3>
+              {selectedPlan === 'weekend' && <p className="mb-1 text-xs font-bold tracking-widest text-[#d0a7ff]">SELECTED PLAN</p>}
+              <h3 className="text-2xl font-black text-white">Weekend Pass <span className="text-[#d0a7ff]">$3.99 once</span></h3>
               <p className="mt-2 text-sm text-white/80">72 hours of Pro starting at payment, any day of the week. No subscription. No renewal.</p>
             </div>
             {returning ? <p role="status">Pass not confirmed. Refresh or sign in with the account used at checkout before paying again.</p> :
-              <button disabled={!!loading} onClick={() => handleCheckout('weekend')} className="shrink-0 rounded-xl bg-[#d3ff68] px-6 py-4 text-sm font-black text-[#10180b] hover:bg-[#e4ffad] disabled:opacity-60">
+              <button disabled={!!loading} onClick={() => handleCheckout('weekend')} className="shrink-0 rounded-xl bg-[#d0a7ff] px-6 py-4 text-sm font-black text-[#200932] hover:bg-[#ebd6ff] disabled:opacity-60">
                 {loading === 'weekend' ? 'Opening checkout...' : user ? 'Get 72 hours for $3.99' : 'Sign up for the pass'}
               </button>}
           </section>
           <div className="grid md:grid-cols-3 gap-5 w-full max-w-5xl mx-auto">
             {/* Monthly Plan — lower-commitment first choice */}
-            <div className="relative flex flex-col bg-[#263528] border border-[#a4c778] rounded-3xl p-7">
-              {selectedPlan === 'monthly' && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#d3ff68] px-4 py-1.5 text-[10px] font-black tracking-wider text-[#10180b] whitespace-nowrap">SELECTED PLAN</span>}
+            <div className="relative flex flex-col bg-[#2e2739] border border-[#b78ae0] rounded-3xl p-7">
+              {selectedPlan === 'monthly' && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#d0a7ff] px-4 py-1.5 text-[10px] font-black tracking-wider text-[#200932] whitespace-nowrap">SELECTED PLAN</span>}
               <div className="text-center mb-6 pt-2">
                 <h3 className="text-xl font-black text-white mb-1">Monthly</h3>
                 <div className="flex items-baseline justify-center gap-1">
@@ -276,30 +276,30 @@ export default function PricingPage() {
               <button
                 onClick={() => handleCheckout('monthly')}
                 disabled={loading !== null}
-                className="w-full py-3.5 bg-[#d3ff68] text-[#10180b] font-black text-sm rounded-xl hover:bg-[#e4ffad] transition-colors disabled:opacity-50"
+                className="w-full py-3.5 bg-[#d0a7ff] text-[#200932] font-black text-sm rounded-xl hover:bg-[#ebd6ff] transition-colors disabled:opacity-50"
               >
                 {loading === 'monthly' ? 'Loading...' : 'Get Pro Monthly →'}
               </button>
             </div>
 
-            <div className="relative flex flex-col rounded-3xl border border-[#465b48] bg-[#171f19] p-7">
+            <div className="relative flex flex-col rounded-3xl border border-[#524761] bg-[#271c3a] p-7">
               <div className="text-center mb-6 pt-2">
                 <h3 className="text-xl font-black text-white mb-1">Free</h3>
                 <div className="flex items-baseline justify-center gap-1"><span className="text-4xl font-black text-white">$0</span><span className="text-white/40 text-sm"> to start</span></div>
                 <p className="text-white/45 text-xs mt-1.5">No card required.</p>
               </div>
               <ul className="space-y-2.5 mb-7 flex-1">
-                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d3ff68] flex-shrink-0" /> {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</li>
-                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d3ff68] flex-shrink-0" /> 3 reply options per generation</li>
-                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d3ff68] flex-shrink-0" /> Paste a text or upload a screenshot</li>
-                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d3ff68] flex-shrink-0" /> Save conversations with a free account</li>
+                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</li>
+                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> 3 reply options per generation</li>
+                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Paste a text or upload a screenshot</li>
+                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Save conversations with a free account</li>
               </ul>
-              <Link href="/#studio" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#64765b] font-black text-sm text-white hover:border-[#d3ff68]">Try it free <ArrowUpRight className="h-4 w-4" /></Link>
+              <Link href="/#studio" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#6e5f7f] font-black text-sm text-white hover:border-[#d0a7ff]">Try it free <ArrowUpRight className="h-4 w-4" /></Link>
             </div>
 
             {/* Annual Plan — best value without a misleading weekly anchor */}
-            <div className="relative flex flex-col bg-[#171f19] border border-[#465b48] rounded-3xl p-7">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#d3ff68] text-[#10180b] px-4 py-1 rounded-full text-[10px] font-black tracking-wider whitespace-nowrap">
+            <div className="relative flex flex-col bg-[#271c3a] border border-[#524761] rounded-3xl p-7">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#d0a7ff] text-[#200932] px-4 py-1 rounded-full text-[10px] font-black tracking-wider whitespace-nowrap">
                 {selectedPlan === 'annual' ? 'SELECTED · ' : ''}SAVE {ANNUAL_SAVINGS_PERCENT}%
               </div>
               <div className="text-center mb-6 pt-2">
@@ -308,7 +308,7 @@ export default function PricingPage() {
                   <span className="text-4xl font-black text-white">{PLAN_PRICES.annual.displayAmount}</span>
                   <span className="text-white/30 text-sm">{PLAN_PRICES.annual.displayInterval}</span>
                 </div>
-                <p className="text-[#d3ff68] text-xs font-bold mt-1.5">{ANNUAL_MONTHLY_EQUIVALENT_DISPLAY}/month — save {ANNUAL_SAVINGS_DISPLAY}</p>
+                <p className="text-[#d0a7ff] text-xs font-bold mt-1.5">{ANNUAL_MONTHLY_EQUIVALENT_DISPLAY}/month — save {ANNUAL_SAVINGS_DISPLAY}</p>
               </div>
               <ul className="space-y-2.5 mb-7 flex-1">
                 <li className="flex items-center gap-2.5 text-white/80 text-sm">
@@ -327,7 +327,7 @@ export default function PricingPage() {
               <button
                 onClick={() => handleCheckout('annual')}
                 disabled={loading !== null}
-                className="w-full py-3.5 border border-[#859c72] bg-[#263528] text-white font-black text-sm rounded-xl hover:border-[#d3ff68] transition-colors disabled:opacity-50"
+                className="w-full py-3.5 border border-[#927aa9] bg-[#2e2739] text-white font-black text-sm rounded-xl hover:border-[#d0a7ff] transition-colors disabled:opacity-50"
               >
                 {loading === 'annual' ? 'Loading...' : 'Get Annual →'}
               </button>
@@ -337,8 +337,8 @@ export default function PricingPage() {
           )}
           </div>
 
-          <section className="mx-auto mt-12 max-w-3xl rounded-3xl border border-[#465b48] bg-[#151e17] p-5 sm:p-7" aria-labelledby="compare-plans">
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-[#d3ff68]">THE DETAILS</p>
+          <section className="mx-auto mt-12 max-w-3xl rounded-3xl border border-[#524761] bg-[#20152f] p-5 sm:p-7" aria-labelledby="compare-plans">
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-[#d0a7ff]">THE DETAILS</p>
             <h2 id="compare-plans" className="mt-2 text-2xl font-black text-white">Free vs. Pro</h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full table-fixed border-collapse text-left text-xs text-white/70 sm:text-sm">

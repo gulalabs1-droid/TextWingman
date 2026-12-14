@@ -108,6 +108,11 @@ CRITICAL RULES:
 - Generate RESPONSES to the message, not variations of it
 - Tailor your tone to the relationship context provided
 
+Give three distinct conversational choices, not three paraphrases. Keep the user's stated goal, boundaries and safety rules above all style preferences.
+For example, for ambiguous plans: acknowledge briefly, ask one specific clarifying question, or offer a low-pressure next step.
+For a relationship mismatch: acknowledge, clarify what they mean if welcome, or ask for time to think. Never invent the user's feelings, commitments or availability.
+If someone asks for space or declines, do not reopen the conversation just to create variety. Before returning, check that each option serves a different purpose whenever appropriate.
+
 Return ONLY a JSON object with this exact structure:
 {
   "shorter": "your brief reply here",

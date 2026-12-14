@@ -18,6 +18,6 @@ export default function ChangelogPage() {
       const date = new Date(`${entry.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
       return <article className={styles.release} key={entry.version}><div className={styles.releaseMeta}><strong>v{entry.version}</strong><span>•</span><time dateTime={entry.date}>{date}</time><span className={styles.releaseTag}>{TYPE_CONFIG[entry.type].label}</span>{index === 0 && <span className={styles.releaseTag}>Latest</span>}</div><h2>{entry.title}</h2><p>{entry.description}</p><ul>{entry.highlights.map((item, i) => <li key={i}><Check size={15} /><span>{item}</span></li>)}</ul></article>;
     })}</div></section>
-    <section className={styles.callout}><div><p className={styles.eyebrow} style={{ color: '#405f29' }}>YOUR TURN</p><h2>Put the wingman to work.</h2><p>Start with a message and make your next reply your own.</p></div><Link className={styles.button} href="/#studio">Try it free <ArrowRight size={16} /></Link></section>
+    <section className={styles.callout}><div><p className={styles.eyebrow} style={{ color: '#633499' }}>YOUR TURN</p><h2>Put the wingman to work.</h2><p>Start with a message and make your next reply your own.</p></div><Link className={styles.button} href="/#studio">Try it free <ArrowRight size={16} /></Link></section>
   </div></main></MarketingShell>;
 }

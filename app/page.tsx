@@ -47,10 +47,10 @@ export default function HomePage() {
     </div></header>
     <main>
       <section className={styles.hero}><div className={`${styles.wrap} ${styles.heroGrid}`}>
-        <div className={styles.heroIntro}><div className={styles.tag}><span /> TEXT WINGMAN / AI REPLY STUDIO</div>
+        <div className={styles.heroIntro}><div className={styles.tag}><span /> NOT SURE WHAT TO SAY?</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
-          <p className={styles.heroCopy}>Paste a text or add a screenshot. Get <strong>three replies</strong>, edit your favorite and send it yourself. Try it without signing up.</p>
-          <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Get my replies <ArrowUpRight size={17} /></a><a className={`${styles.button} ${styles.buttonOutline}`} href="#shows">Watch the shows <ArrowDownRight size={17} /></a></div>
+          <p className={styles.heroCopy}>Paste a text or screenshot. Get <strong>three replies</strong> in your voice. No signup needed.</p>
+          <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><a className={`${styles.button} ${styles.buttonOutline}`} href="#shows">See the shows <ArrowDownRight size={17} /></a></div>
           <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</span><span><Check size={15} /> 3 reply options per generation</span><span><Check size={15} /> No signup to try</span></div>
         </div>
         <div id="studio" className={styles.studioFrame}><div className={styles.studio}><div className={styles.studioHead}><strong>THE REPLY STUDIO ✳</strong><span><i /> REAL AI, YOUR CALL</span></div><div id="reply-composer" className={styles.studioBody}><QuickReplyComposer embedded /></div></div></div>
