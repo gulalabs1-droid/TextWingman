@@ -530,7 +530,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
             rows={2}
             maxLength={6000}
             aria-label="Their message or conversation"
-            aria-describedby="message-privacy"
+            aria-describedby={embedded ? undefined : 'message-privacy'}
             disabled={generating || uploading}
             className={`w-full min-h-[88px] max-h-[200px] p-3.5 rounded-2xl bg-black/40 border border-white/[0.08] text-white placeholder-white/40 resize-none focus:outline-none focus:border-brand/60 focus:ring-4 focus:ring-brand/10 transition-colors text-base leading-relaxed disabled:opacity-70 ${embedded ? homeStyles.composerTextarea : ''}`}
           />
@@ -562,10 +562,10 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               </button>
             </div>
           )}
-          <p id="message-privacy" className="mt-2 text-xs text-white/50">
+          {!embedded && <p id="message-privacy" className="mt-2 text-xs text-white/50">
             Remove names and numbers. Your message is sent to OpenAI to generate replies.{' '}
             <Link href="/privacy" className="underline underline-offset-2 hover:text-white/80">Privacy</Link>
-          </p>
+          </p>}
 
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input

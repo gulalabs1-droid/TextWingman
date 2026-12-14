@@ -1876,7 +1876,7 @@ export default function AppPage() {
         <div className="absolute bottom-[-5%] right-[-5%] w-[40%] h-[40%] rounded-full bg-brand/6 blur-[80px]" />
       </div>
 
-      <div className={`relative z-10 mx-auto px-5 pt-safe-6 py-6 pb-[max(3.5rem,env(safe-area-inset-bottom,3.5rem))] lg:pb-3 max-w-lg md:max-w-3xl lg:max-w-6xl xl:max-w-[88rem] ${usageCount > 0 && !isPro ? 'pt-20' : ''}`}>
+      <div className="relative z-10 mx-auto px-5 pt-safe-6 pb-[max(3.5rem,env(safe-area-inset-bottom,3.5rem))] lg:pb-3 max-w-lg md:max-w-3xl lg:max-w-6xl xl:max-w-[88rem]">
         {/* Header */}
         <div className="flex items-center justify-between mb-3 sm:mb-6">
           {/* Coach is home: signed-in people get no back button, visitors can return to the homepage. */}
@@ -1941,13 +1941,13 @@ export default function AppPage() {
 
         {/* Usage Bar - Hidden for Pro users */}
         {usageCount > 0 && !isPro && (
-          <div className={`fixed top-0 left-0 right-0 z-50 text-cream animate-in slide-in-from-top duration-300 ${
+          <div className={`mb-3 rounded-2xl text-cream ${
             usageCount >= usageLimit 
               ? 'bg-[#1a0a0f] border-b border-red-500/30' 
               : 'bg-panel border-b border-brand/20'
           }`}>
-            <div className="mx-auto px-5 py-2.5">
-              <div className="flex items-center justify-between max-w-2xl mx-auto">
+            <div className="mx-auto px-3 sm:px-5 py-2.5">
+              <div className="flex items-center justify-between gap-2 max-w-2xl mx-auto">
                 <div className="flex items-center gap-2.5">
                   <div>
                     <p className="text-sm font-bold">
