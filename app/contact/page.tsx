@@ -18,6 +18,6 @@ export default function ContactPage() {
       <section className={styles.contactCard}><div className={styles.cardIcon}><Mail size={21} /></div><p className={styles.eyebrow}>01 / EMAIL</p><h2>Drop us a line.</h2><p>For questions about your account, billing, or how to use Text Wingman.</p><a className={styles.contactLink} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL} <ArrowUpRight size={16} /></a></section>
       <section className={styles.contactCard}><div className={styles.cardIcon}><MessageCircle size={21} /></div><p className={styles.eyebrow}>02 / START HERE</p><h2>Need a quick answer?</h2><p>Explore how the tool works or check the guides for ideas on what to say next.</p><Link className={styles.contactLink} href="/guides">Browse the guides <ArrowRight size={16} /></Link></section>
     </div>
-    <section className={styles.callout}><div><p className={styles.eyebrow} style={{ color: '#405f29' }}>BACK TO YOUR CONVERSATION</p><h2>Ready when you are.</h2><p>Paste the text and get reply ideas you can make your own.</p></div><Link className={styles.button} href="/#studio">Try it free <ArrowRight size={16} /></Link></section>
+    <section className={styles.callout}><div><p className={styles.eyebrow} style={{ color: '#633499' }}>BACK TO YOUR CONVERSATION</p><h2>Ready when you are.</h2><p>Paste the text and get reply ideas you can make your own.</p></div><Link className={styles.button} href="/#studio">Try it free <ArrowRight size={16} /></Link></section>
   </div></main></MarketingShell>;
 }

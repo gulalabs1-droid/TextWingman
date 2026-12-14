@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     const toneConfig: Record<string, { color: string; emoji: string; label: string }> = {
       shorter: { color: '#3B82F6', emoji: '⚡', label: 'Shorter' },
       spicier: { color: '#EC4899', emoji: '🔥', label: 'Spicier' },
-      softer: { color: '#10B981', emoji: '💚', label: 'Softer' },
+      softer: { color: '#6d54cb', emoji: '💚', label: 'Softer' },
     };
 
     const config = toneConfig[tone] || toneConfig.spicier;
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            background: '#0b0f0c',
+            background: '#100b1c',
             padding: '40px',
           }}
         >
@@ -37,8 +37,8 @@ export async function GET(request: NextRequest) {
             style={{
               display: 'flex',
               flexDirection: 'column',
-              background: '#141c16',
-              border: '1px solid #344036',
+              background: '#1d152e',
+              border: '1px solid #483557',
               borderRadius: '32px',
               padding: '40px',
               width: '90%',
@@ -48,17 +48,17 @@ export async function GET(request: NextRequest) {
           >
             {/* Their message */}
             <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '24px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', color: '#abb7aa', fontSize: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', color: '#c7bad8', fontSize: '14px' }}>
                 💬 They said:
               </div>
               <div
                 style={{
-                  background: '#0b0f0c',
+                  background: '#100b1c',
                   borderRadius: '16px',
                   padding: '20px',
                   fontSize: '18px',
-                  color: '#f5f7ec',
-                  borderLeft: '4px solid #344036',
+                  color: '#fcf8ff',
+                  borderLeft: '4px solid #483557',
                 }}
               >
                 {`"${theirMessage.substring(0, 100)}"`}
@@ -67,24 +67,24 @@ export async function GET(request: NextRequest) {
 
             {/* Divider */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '16px 0' }}>
-              <div style={{ height: '1px', flex: 1, background: 'linear-gradient(to right, transparent, #344036, transparent)' }} />
+              <div style={{ height: '1px', flex: 1, background: 'linear-gradient(to right, transparent, #483557, transparent)' }} />
               <span style={{ margin: '0 16px', fontSize: '20px' }}>✨</span>
-              <div style={{ height: '1px', flex: 1, background: 'linear-gradient(to right, transparent, #344036, transparent)' }} />
+              <div style={{ height: '1px', flex: 1, background: 'linear-gradient(to right, transparent, #483557, transparent)' }} />
             </div>
 
             {/* My reply */}
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', color: '#abb7aa', fontSize: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', color: '#c7bad8', fontSize: '14px' }}>
                 <span style={{ marginRight: '8px' }}>{config.emoji}</span>
                 My reply ({config.label}):
               </div>
               <div
                 style={{
-                  background: '#d3ff68',
+                  background: '#d0a7ff',
                   borderRadius: '16px',
                   padding: '24px',
                   fontSize: '20px',
-                  color: '#10180e',
+                  color: '#140f1b',
                   fontWeight: 600,
                 }}
               >
@@ -100,13 +100,13 @@ export async function GET(request: NextRequest) {
                 justifyContent: 'center',
                 marginTop: '24px',
                 paddingTop: '20px',
-                borderTop: '1px solid #344036',
+                borderTop: '1px solid #483557',
               }}
             >
-              <span style={{ fontSize: '16px', color: '#d3ff68', fontWeight: 700 }}>
+              <span style={{ fontSize: '16px', color: '#d0a7ff', fontWeight: 700 }}>
                 Text Wingman
               </span>
-              <span style={{ fontSize: '14px', color: '#abb7aa', marginLeft: '8px' }}>
+              <span style={{ fontSize: '14px', color: '#c7bad8', marginLeft: '8px' }}>
                 • AI-powered replies
               </span>
             </div>
@@ -144,7 +144,7 @@ export async function GET(request: NextRequest) {
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            background: '#0b0f0c',
+            background: '#100b1c',
             color: 'white',
             fontSize: '24px',
             fontWeight: 'bold',

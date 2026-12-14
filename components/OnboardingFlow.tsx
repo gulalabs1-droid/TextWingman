@@ -127,8 +127,8 @@ export default function OnboardingFlow() {
   return (
     <div className="relative min-h-[100dvh] overflow-hidden bg-ink text-white">
       <div className="pointer-events-none fixed inset-0" aria-hidden="true">
-        <div className="absolute left-[-10%] top-[-20%] h-[60%] w-[60%] rounded-full" style={{ background: 'rgba(211,255,104,0.10)', filter: 'blur(120px)' }} />
-        <div className="absolute bottom-[-10%] right-[-10%] h-[50%] w-[50%] rounded-full" style={{ background: 'rgba(211,255,104,0.05)', filter: 'blur(120px)' }} />
+        <div className="absolute left-[-10%] top-[-20%] h-[60%] w-[60%] rounded-full" style={{ background: 'rgba(188, 115, 255,0.10)', filter: 'blur(120px)' }} />
+        <div className="absolute bottom-[-10%] right-[-10%] h-[50%] w-[50%] rounded-full" style={{ background: 'rgba(188, 115, 255,0.05)', filter: 'blur(120px)' }} />
       </div>
 
       <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">

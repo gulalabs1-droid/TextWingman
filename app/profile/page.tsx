@@ -206,8 +206,8 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-ink relative">
       <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute w-[500px] h-[500px] rounded-full top-[-15%] left-[-10%]" style={{ background: 'rgba(211,255,104,0.07)', filter: 'blur(120px)' }} />
-        <div className="absolute w-[400px] h-[400px] rounded-full bottom-[-10%] right-[-10%]" style={{ background: 'rgba(211,255,104,0.04)', filter: 'blur(120px)' }} />
+        <div className="absolute w-[500px] h-[500px] rounded-full top-[-15%] left-[-10%]" style={{ background: 'rgba(188, 115, 255,0.07)', filter: 'blur(120px)' }} />
+        <div className="absolute w-[400px] h-[400px] rounded-full bottom-[-10%] right-[-10%]" style={{ background: 'rgba(188, 115, 255,0.04)', filter: 'blur(120px)' }} />
       </div>
 
       <div className="relative z-10 max-w-lg mx-auto px-4 py-8 pb-28">
@@ -226,7 +226,7 @@ export default function ProfilePage() {
           /* Auth Form */
           <div className="rounded-3xl border border-white/[0.08] p-8 space-y-6" style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(40px)' }}>
             <div className="text-center space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-brand flex items-center justify-center mx-auto shadow-[0_0_30px_rgba(211,255,104,0.18)]">
+              <div className="w-14 h-14 rounded-2xl bg-brand flex items-center justify-center mx-auto shadow-[0_0_30px_rgba(188, 115, 255,0.18)]">
                 <Crown className="h-7 w-7 text-brand-ink" />
               </div>
               <h1 className="text-white font-black text-xl">{isSignUp ? 'Create Account' : 'Welcome Back'}</h1>
@@ -244,7 +244,7 @@ export default function ProfilePage() {
                   className="w-full pl-10 pr-4 h-12 rounded-xl bg-white/[0.06] border border-white/[0.10] text-white placeholder-white/40 text-base md:text-sm focus:outline-none focus:border-brand/40 transition-all" />
               </div>
               <button type="submit" disabled={authLoading}
-                className="w-full h-12 rounded-xl bg-brand text-brand-ink font-black text-sm shadow-[0_4px_20px_rgba(211,255,104,0.18)] transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2">
+                className="w-full h-12 rounded-xl bg-brand text-brand-ink font-black text-sm shadow-[0_4px_20px_rgba(188, 115, 255,0.18)] transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2">
                 {authLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : isSignUp ? 'Create Account' : 'Sign In'}
               </button>
             </form>
@@ -259,7 +259,7 @@ export default function ProfilePage() {
 
             {/* Profile row */}
             <div className="rounded-3xl border border-white/[0.08] p-5 flex items-center gap-4" style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(40px)' }}>
-              <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${planGradient} flex items-center justify-center shadow-[0_0_20px_rgba(211,255,104,0.2)] shrink-0`}>
+              <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${planGradient} flex items-center justify-center shadow-[0_0_20px_rgba(188, 115, 255,0.2)] shrink-0`}>
                 <span className="text-white font-black text-xl">{user.email[0].toUpperCase()}</span>
               </div>
               <div className="flex-1 min-w-0">
@@ -296,7 +296,7 @@ export default function ProfilePage() {
             ) : (
               <Link href="/pricing" className="rounded-2xl p-4 border border-brand/20 bg-brand/10 flex items-center justify-between group hover:border-brand/40 transition-all">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(211,255,104,0.18)]"><Zap className="h-5 w-5 text-brand-ink" /></div>
+                  <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(188, 115, 255,0.18)]"><Zap className="h-5 w-5 text-brand-ink" /></div>
                   <div><p className="text-brand font-black text-sm">Upgrade to Pro</p><p className="text-white/60 text-xs">Unlimited replies + strategy</p></div>
                 </div>
                 <span className="text-brand font-black text-sm">From $3.99 →</span>

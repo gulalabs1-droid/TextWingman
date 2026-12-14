@@ -40,7 +40,7 @@ const TONE_CONFIG = {
   },
   playful: {
     label: 'Playful',
-    gradient: 'from-lime-400 to-emerald-500',
+    gradient: 'from-violet-400 to-emerald-500',
     emoji: '😏',
   },
   direct: {

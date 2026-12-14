@@ -10,6 +10,18 @@ export type ChangelogEntry = {
 // Add new entries at the TOP of this array (newest first)
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '4.13.0',
+    date: '2026-12-14',
+    title: 'Less scrolling. More ways to reply.',
+    description: 'A violet refresh puts the reply tool first on smaller screens.',
+    type: 'improvement',
+    highlights: [
+      'See an instant example for Dating, Friend or Work without using a free reply.',
+      'Reply Studio now asks for different approaches, not just different wording.',
+      'Reply headings have more space below the navigation when results appear.',
+    ],
+  },
+  {
     version: '4.12.0',
     date: '2026-12-12',
     title: 'Pro for 72 hours. No subscription.',

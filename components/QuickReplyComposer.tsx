@@ -333,7 +333,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
     setOutcomeReply(null);
     setOutcomeAnswered(false);
     setShowProOffer(false);
-    setContext('crush');
+    if (mode !== 'instant_demo') setContext('crush');
     setIsExample(true);
     setLastMessage(example.text);
     setReplies((['shorter', 'spicier', 'softer'] as const).map(tone => ({ tone, text: example.replies[tone], generationId, replyId: replyIdFor(generationId, tone) })));
@@ -491,13 +491,21 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 type="button"
                 disabled={generating || uploading}
                 onClick={() => {
-                  setMsg('Hey, sorry I fell asleep. Can we talk later?');
-                  textPastedTracked.current = true;
-                  track('sample_text_prefilled', { source, from: embedded ? 'home_inline' : 'social_inline', example_id: 'late_reply' });
+                  const demo = context === 'work'
+                    ? { label: 'Work deadline', text: 'Could you get this done by noon?', replies: {
+                      shorter: 'I’ll check my schedule and get back to you.',
+                      spicier: 'Which part do you need first?',
+                      softer: 'I can send a draft by noon if that helps.' } }
+                    : context === 'friend'
+                      ? { label: 'Friend check-in', text: 'Today was a lot.', replies: {
+                        shorter: 'I’m here.', spicier: 'Want to talk or want a distraction?',
+                        softer: 'That sounds rough. Want me to call?' } }
+                      : exampleChips[0];
+                  showExample(demo, 'instant_demo');
                 }}
                 className="min-h-10 text-xs font-semibold text-brand-soft underline-offset-4 hover:underline disabled:opacity-50"
               >
-                Try a sample text
+                See an example
               </button>
             )}
           </div>
@@ -519,7 +527,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               }
             }}
             placeholder='Paste what they said…'
-            rows={3}
+            rows={2}
             maxLength={6000}
             aria-label="Their message or conversation"
             aria-describedby="message-privacy"
@@ -555,7 +563,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
             </div>
           )}
           <p id="message-privacy" className="mt-2 text-xs text-white/50">
-            Remove names and numbers. Your message is sent to OpenAI to generate replies. We never connect to your inbox or send messages for you.{' '}
+            Remove names and numbers. Your message is sent to OpenAI to generate replies.{' '}
             <Link href="/privacy" className="underline underline-offset-2 hover:text-white/80">Privacy</Link>
           </p>
 
@@ -625,12 +633,13 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         {generating && <p role="status" className="mb-4 text-center text-sm text-white/65">Reading the context and writing three options.</p>}
 
         {replies.length > 0 && (
-          <section ref={resultsRef} tabIndex={-1} aria-label={isExample ? 'Example reply options' : 'Your reply options'} className="mb-6 scroll-mt-4 outline-none">
+          <section ref={resultsRef} tabIndex={-1} aria-label={isExample ? 'Example reply options' : 'Your reply options'} className="mb-6 scroll-mt-24 outline-none">
             {isExample ? (
               <>
                 <p className="mb-1 text-xs font-bold uppercase tracking-widest text-brand-soft">Example</p>
                 <h2 className="text-xl font-bold">They said &ldquo;{lastMessage}&rdquo;</h2>
-                <p className="mb-3 mt-1 text-xs text-white/50">Pre-written examples. Yours are written for your exact conversation.</p>
+                <p className="mb-2 mt-1 text-xs text-white/75">Pre-written example. No free uses spent.</p>
+                <button type="button" onClick={tryOwnText} className="mb-3 min-h-11 rounded-xl bg-brand px-4 font-bold text-brand-ink">Try my own text</button>
               </>
             ) : (
               <>
@@ -741,7 +750,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         {!embedded && <Link
           href="/court?case=case-07#docket-heading"
           onClick={() => track('culture_link_clicked', { source, from: 'social_landing', case_id: 'case-07' })}
-          className="mb-6 inline-flex min-h-10 items-center gap-1.5 px-1 text-xs font-semibold text-lime-200/90 hover:text-lime-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-200"
+          className="mb-6 inline-flex min-h-10 items-center gap-1.5 px-1 text-xs font-semibold text-brand/90 hover:text-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-200"
         >
           Visit Wingman Court <ArrowRight className="h-3.5 w-3.5" />
         </Link>}

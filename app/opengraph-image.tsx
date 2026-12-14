@@ -24,7 +24,7 @@ export default async function OGImage() {
           <BrandIcon size={64} radius={18} />
           <div style={{ display: 'flex', fontSize: '38px', letterSpacing: '-0.04em' }}>
             <span style={{ color: BRAND.cream }}>text</span>
-            <span style={{ fontWeight: 900, color: BRAND.lime }}>wingman</span>
+            <span style={{ fontWeight: 900, color: BRAND.violet }}>wingman</span>
           </div>
         </div>
 
@@ -32,7 +32,7 @@ export default async function OGImage() {
           <div style={{ display: 'flex', fontSize: '132px', fontWeight: 900, lineHeight: 0.95, letterSpacing: '-0.07em', color: BRAND.cream }}>
             SAY LESS.
           </div>
-          <div style={{ display: 'flex', fontSize: '132px', fontWeight: 900, lineHeight: 0.95, letterSpacing: '-0.07em', color: BRAND.lime }}>
+          <div style={{ display: 'flex', fontSize: '132px', fontWeight: 900, lineHeight: 0.95, letterSpacing: '-0.07em', color: BRAND.violet }}>
             TEXT BETTER.
           </div>
           <div style={{ display: 'flex', marginTop: '28px', fontSize: '30px', lineHeight: 1.35, color: BRAND.sage, maxWidth: '860px' }}>
