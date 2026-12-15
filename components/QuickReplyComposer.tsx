@@ -43,7 +43,7 @@ const videoExamples: ExampleReply[] = [
 ];
 
 const exampleChips: ExampleReply[] = [
-  { label: 'She said "maybe"', text: "haha maybe, depends who's asking", replies: { shorter: 'someone worth asking', spicier: 'someone with good taste and a friday plan', softer: 'just me, asking nicely' } },
+  { label: 'She said "maybe"', text: "haha maybe, depends who's asking", replies: { shorter: 'me. coffee friday?', spicier: 'your favorite bad influence, obviously', softer: 'i had fun last time. wanna do it again?' } },
   { label: '"We need to talk"', text: 'we need to talk', replies: { shorter: "okay, what's on your mind?", spicier: 'sure, when works for you?', softer: "of course. i'm here, what's up?" } },
   { label: 'Dry "lol"', text: 'lol', replies: { shorter: 'fair enough', spicier: 'glad i got a laugh', softer: "haha i'll take it" } },
   { label: '"I\'m busy"', text: "i'm kinda busy this week tbh", replies: { shorter: 'all good, no rush', spicier: 'fair, go conquer your week', softer: 'no worries, hope your week goes smoothly' } },
@@ -97,6 +97,8 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
   const [outcomeReply, setOutcomeReply] = useState<QuickReply | null>(null);
   const [outcomeAnswered, setOutcomeAnswered] = useState(false);
   const [showProOffer, setShowProOffer] = useState(false);
+  const [freeResult, setFreeResult] = useState(false);
+  const [passDismissed, setPassDismissed] = useState(false);
   const copiedTexts = useRef<Record<string, string>>({});
   const generationInFlight = useRef(false);
   const resultsRef = useRef<HTMLElement>(null);
@@ -217,6 +219,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         .map(reply => ({ ...reply, generationId, replyId: replyIdFor(generationId, reply.tone) }));
       setLastMessage(text);
       setReplies(validReplies);
+      setFreeResult(data.isPro === false);
       track('reply_displayed', { source, count: validReplies.length, from: 'social_inline' });
       sendReplyLearningEvent({
         event: 'generated',
@@ -619,9 +622,9 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <p className="text-[10px] font-black uppercase tracking-[0.14em] text-brand/70">Example, before you try</p>
-                <p className="truncate text-white/55">Them: &quot;haha maybe, depends who&apos;s asking&quot;</p>
+                <p className="text-white/70">Them: &quot;{exampleChips[0].text}&quot;</p>
                 <p className="truncate text-red-200/70">Don&apos;t send: &quot;so... maybe?&quot;</p>
-                <p className="font-bold text-emerald-200/90">Try: &quot;someone with good taste and a friday plan&quot;</p>
+                <p className="font-bold text-emerald-200/90">Try: &quot;{exampleChips[0].replies.shorter}&quot;</p>
               </div>
               <ArrowRight className="mt-6 h-4 w-4 shrink-0 text-brand-soft" />
             </div>
@@ -663,6 +666,16 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                     <button onClick={() => setEditingReply(editingReply === reply.replyId ? null : reply.replyId)} className={`min-h-11 text-xs font-semibold text-brand-soft hover:text-white ${embedded ? homeStyles.composerEdit : ''}`}>{editingReply === reply.replyId ? 'Done editing' : 'Make it sound like you'}</button>
                     {!isExample && copiedReply === reply.replyId && <button onClick={() => handleSent(reply)} disabled={sentReply === reply.replyId} className="min-h-10 text-xs font-semibold text-emerald-200 disabled:opacity-60">{sentReply === reply.replyId ? 'Marked as sent by you' : 'I sent this (optional)'}</button>}
                   </div>
+                  {freeResult && !isExample && copiedReply === reply.replyId && !passDismissed && !showProOffer && (
+                    <aside className="mt-2 rounded-xl border border-brand/30 bg-brand/10 px-3 pt-3 text-sm text-white">
+                      <p>Want help with the next text, too?</p>
+                      <p className="mt-1 text-xs text-white/80">Unlimited replies for 72 hours from payment. $3.99 once. No renewal.</p>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3">
+                        <Link className="inline-flex min-h-11 items-center font-bold text-brand-soft underline" href="/pricing?plan=weekend" onClick={() => track('upgrade_clicked', { source, from: 'after_copy', plan: 'weekend' })}>View Weekend Pass</Link>
+                        <button type="button" className="min-h-11 text-white/80" onClick={() => setPassDismissed(true)}>Stay free</button>
+                      </div>
+                    </aside>
+                  )}
                 </div>
               ))}
             </div>
@@ -697,7 +710,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 )}
               </div>
             )}
-            {!isExample && showProOffer && (
+            {!isExample && freeResult && !passDismissed && showProOffer && (
               <div className="mt-3 rounded-2xl border border-brand/30 bg-brand/10 p-4">
                 <h3 className="text-sm font-bold text-white">They replied. Keep the streak going.</h3>
                 <p className="mt-1 text-xs leading-relaxed text-white/60">Pro gives unlimited replies and Deep Analysis for uploaded conversations.</p>
