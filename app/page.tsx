@@ -9,6 +9,7 @@ import { FREE_REPLY_LIMIT, REPLY_USAGE_WINDOW_HOURS } from '@/lib/usage-limits';
 import styles from './homepage.module.css';
 
 const faqs = [
+  { question: 'What happens to a screenshot?', answer: 'We send the image and extracted text to OpenAI to understand the conversation. Saved threads and Coach sessions can include conversation text. You can crop the image or paste just the part you want help with.' },
   { question: 'Can I try it without signing up?', answer: `Yes. Paste a message and get three reply options without an account or card. Free users get ${FREE_REPLY_LIMIT} uses per ${REPLY_USAGE_WINDOW_HOURS} hours, shared between reply generations and coach messages.` },
   { question: 'Does it send messages or connect to my inbox?', answer: 'No. Text Wingman only sees the text or screenshot you choose to share. You copy, edit and send the reply yourself. Remove names, phone numbers and anything private first.' },
   { question: 'Will it know what the other person means?', answer: 'It can suggest possibilities from the context you provide, not read minds. Replies are drafts, not guarantees of a response or a date.' },
@@ -49,7 +50,7 @@ export default function HomePage() {
       <section className={styles.hero}><div className={`${styles.wrap} ${styles.heroGrid}`}>
         <div className={styles.heroIntro}><div className={styles.tag}><span /> NOT SURE WHAT TO SAY?</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
-          <p className={styles.heroCopy}>Paste a text or screenshot. Get <strong>three replies</strong> in your voice. No signup needed.</p>
+          <p className={styles.heroCopy}>Stuck on what to say? Paste a text or screenshot. Get <strong>three replies</strong> you can edit. No signup.</p>
           <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><a className={`${styles.button} ${styles.buttonOutline}`} href="#shows">See the shows <ArrowDownRight size={17} /></a></div>
           <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</span><span><Check size={15} /> 3 reply options per generation</span><span><Check size={15} /> No signup to try</span></div>
         </div>

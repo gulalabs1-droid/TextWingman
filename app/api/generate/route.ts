@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
           }
         }
         
-        return NextResponse.json({ replies });
+        return NextResponse.json({ replies, isPro: true });
       }
     }
     
@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ replies });
+    return NextResponse.json({ replies, isPro: false });
   } catch (error) {
     console.error('Error in generate API:', error);
     return NextResponse.json(
