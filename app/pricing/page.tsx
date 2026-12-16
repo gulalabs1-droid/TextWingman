@@ -6,7 +6,7 @@ import { Crown, Check, ArrowLeft, ArrowUpRight, CheckCircle2, Sparkles, Target, 
 import { useToast } from '@/hooks/use-toast'
 import { createClient } from '@/lib/supabase/client'
 import { ANNUAL_SAVINGS_DISPLAY, ANNUAL_SAVINGS_PERCENT, ANNUAL_MONTHLY_EQUIVALENT_DISPLAY, PLAN_PRICES } from '@/lib/pricing'
-import { FREE_REPLY_LIMIT, REPLY_USAGE_WINDOW_HOURS } from '@/lib/usage-limits'
+import { FREE_REPLY_LIMIT } from '@/lib/usage-limits'
 import { captureAttribution, track } from '@/lib/analytics'
 
 export default function PricingPage() {
@@ -219,7 +219,7 @@ export default function PricingPage() {
               <p className="text-lg text-white/50">
                 Get reply ideas, follow-up suggestions, and a coach to help you think through your next move.
               </p>
-              <p className="mt-3 text-sm text-white/55">The free plan includes {FREE_REPLY_LIMIT} uses per {REPLY_USAGE_WINDOW_HOURS} hours, shared between reply generations and coach messages.</p>
+              <p className="mt-3 text-sm text-white/55">The free plan includes {FREE_REPLY_LIMIT} one-time preview: one reply or one Coach message.</p>
             </div>
           )}
 
@@ -289,8 +289,8 @@ export default function PricingPage() {
                 <p className="text-white/45 text-xs mt-1.5">No card required.</p>
               </div>
               <ul className="space-y-2.5 mb-7 flex-1">
-                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</li>
-                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> 3 reply options per generation</li>
+                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> {FREE_REPLY_LIMIT} one-time preview</li>
+                <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Edit and copy your reply</li>
                 <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Paste a text or upload a screenshot</li>
                 <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Save conversations with a free account</li>
               </ul>
@@ -346,13 +346,13 @@ export default function PricingPage() {
                 <thead><tr className="border-b border-white/10 text-xs uppercase tracking-wider text-white/50"><th scope="col" className="w-1/2 py-3 pr-4">Feature</th><th scope="col" className="w-1/4 px-2 py-3">Free</th><th scope="col" className="w-1/4 pl-2 py-3">Pro</th></tr></thead>
                 <tbody>
                   <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Current public price</th><td className="px-3 py-4">$0</td><td className="pl-3 py-4">$3.99 for 72 hours, {PLAN_PRICES.monthly.displayAmount}/mo or {PLAN_PRICES.annual.displayAmount}/yr</td></tr>
-                  <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply and coach uses</th><td className="px-3 py-4">{FREE_REPLY_LIMIT} per {REPLY_USAGE_WINDOW_HOURS} hours</td><td className="pl-3 py-4">Unlimited</td></tr>
-                  <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply options per generation</th><td className="px-3 py-4">3</td><td className="pl-3 py-4">3</td></tr>
+                  <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply and coach uses</th><td className="px-3 py-4">{FREE_REPLY_LIMIT} one-time preview</td><td className="pl-3 py-4">Unlimited</td></tr>
+                  <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply options per generation</th><td className="px-3 py-4">1</td><td className="pl-3 py-4">3</td></tr>
                   <tr><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Save conversations</th><td className="px-3 py-4">With a free account</td><td className="pl-3 py-4">Included</td></tr>
                 </tbody>
               </table>
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-white/55">Free uses are shared between reply generations and coach messages in a rolling 24-hour window. Each reply generation provides three options. The Weekend Pass ends automatically. Monthly and annual subscriptions renew automatically until cancelled.{isPro && ' Public prices may differ from your current subscription; check your billing details.'}</p>
+            <p className="mt-4 text-xs leading-relaxed text-white/55">Your free preview covers one reply or one Coach message and does not reset. The Weekend Pass ends automatically. Monthly and annual subscriptions renew automatically until cancelled.{isPro && ' Public prices may differ from your current subscription; check your billing details.'}</p>
           </section>
 
           {/* Trust badges */}
@@ -361,7 +361,7 @@ export default function PricingPage() {
             <span>✓ Secure payment</span>
             <span>✓ Cancel anytime</span>
             <span>✓ Instant access</span>
-            <span>✓ {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours</span>
+            <span>✓ {FREE_REPLY_LIMIT} one-time preview</span>
           </div>
           )}
           </>)}

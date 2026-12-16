@@ -40,9 +40,9 @@ export function dataUrlBytes(dataUrl: string): number {
   return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
 }
 
-export function validateQuickReplies(value: unknown): Array<{ tone: (typeof TONES)[number]; text: string }> {
+export function validateQuickReplies(value: unknown, preview = false): Array<{ tone: (typeof TONES)[number]; text: string }> {
   if (!Array.isArray(value)) throw new Error('No replies came back. Your text is still here; try again.');
-  return TONES.map(tone => {
+  return (preview ? TONES.slice(0, 1) : TONES).map(tone => {
     const reply = value.find(item => item && typeof item === 'object' && item.tone === tone);
     if (typeof reply?.text !== 'string' || !reply.text.trim()) {
       throw new Error('The reply set was incomplete. Your text is still here; try again.');

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, ArrowRight, Loader2, Zap, Copy, Check, BookmarkPlus, Maximize2, X } from 'lucide-react';
+import { Camera, Lock, ArrowRight, Loader2, Zap, Copy, Check, BookmarkPlus, Maximize2, X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { captureAttribution, getAnalyticsContext, track } from '@/lib/analytics';
 import {
@@ -24,7 +24,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { MAX_SCREENSHOT_BYTES, dataUrlBytes, validateMessage, validateScreenshot, validateScreenshotSource, validateQuickReplies } from '@/lib/quick-reply';
 import { compressImage } from '@/lib/compress-image';
 import { ScreenshotViewer } from '@/components/ScreenshotViewer';
-import { FREE_REPLY_LIMIT, REPLY_USAGE_WINDOW_HOURS } from '@/lib/usage-limits';
+import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
 import homeStyles from '@/app/homepage.module.css';
 
 // Pre-written so examples are instant and never use a visitor's free generations.
@@ -184,6 +184,12 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       return;
     }
     text = validation.message;
+    if (freeResult && !isExample && replies.length) {
+      setLimitReached(true);
+      setReplyError('Your free preview is complete. Your first reply is still below.');
+      track('free_limit_reached', { source, from: 'intro_preview' });
+      return;
+    }
     generationInFlight.current = true;
     setGenerating(true);
     setReplyError('');
@@ -215,11 +221,12 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         throw new Error(data.message || data.error || 'Could not generate replies. Please try again.');
       }
       const generationId = createReplyGenerationId();
-      const validReplies: QuickReply[] = validateQuickReplies(data.replies)
+      const validReplies: QuickReply[] = validateQuickReplies(data.replies, data.isPro === false)
         .map(reply => ({ ...reply, generationId, replyId: replyIdFor(generationId, reply.tone) }));
       setLastMessage(text);
       setReplies(validReplies);
       setFreeResult(data.isPro === false);
+      if (data.isPro === false) track('paywall_viewed', { source, trigger: 'intro_preview' });
       track('reply_displayed', { source, count: validReplies.length, from: 'social_inline' });
       sendReplyLearningEvent({
         event: 'generated',
@@ -425,7 +432,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
   };
 
   const hasFilled = msg.trim().length > 0;
-  const stickyLabel = generating ? 'Writing your replies...' : hasFilled ? 'Get my replies' : 'Paste or upload to start';
+  const stickyLabel = generating ? 'Writing your replies...' : hasFilled ? 'Get my reply' : 'Paste or upload to start';
   const Content = embedded ? 'div' : 'main';
 
   return (
@@ -451,7 +458,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           <h1 className="text-[26px] sm:text-3xl font-black tracking-tight leading-[1.15]">
             Paste the text they sent.
             <span className="block text-brand">
-              Get 3 reply ideas you can make yours.
+              Get a free reply you can make yours.
             </span>
           </h1>
           <p className="text-sm text-white/50">
@@ -584,7 +591,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               disabled={generating || uploading}
               className={`h-[52px] rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60 ${embedded ? `bg-white/[0.05] border border-white/[0.10] hover:bg-white/[0.10] text-white/80 font-semibold text-sm ${homeStyles.composerGenerate}` : 'bg-brand text-brand-ink text-[15px] font-black shadow-xl shadow-brand/30 ring-1 ring-white/10 hover:bg-brand-soft'}`}
             >
-              {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing your replies...</> : <>Get my replies <Zap className="h-4 w-4" /></>}
+              {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing your replies...</> : <>Get my reply <Zap className="h-4 w-4" /></>}
             </button>
             <button
               onClick={() => {
@@ -603,13 +610,13 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           </div>
 
           <p className="mt-2.5 text-[11px] text-white/60 text-center">
-            No account or card to try · {FREE_REPLY_LIMIT} free uses per {REPLY_USAGE_WINDOW_HOURS} hours · Each reply use gives up to 3 ideas
+            No account or card to try · {FREE_REPLY_LIMIT} one-time preview · 3 options with Pro
           </p>
 
           {replyError && (
             <div role="alert" className="mt-3 rounded-xl border border-red-300/20 bg-red-300/5 p-3 text-sm text-red-100">
               <p>{replyError}</p>
-              {limitReached && <Link href="/pricing" className="mt-2 inline-block font-bold underline">See plans from $3.99 · 72 hours, no renewal</Link>}
+              {limitReached && <Link href="/pricing?plan=weekend" className="mt-2 inline-block font-bold underline">See plans from $3.99 · 72 hours, no renewal</Link>}
             </div>
           )}
 
@@ -633,7 +640,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           )}
         </div>
 
-        {generating && <p role="status" className="mb-4 text-center text-sm text-white/65">Reading the context and writing three options.</p>}
+        {generating && <p role="status" className="mb-4 text-center text-sm text-white/65">Reading the context and drafting your reply.</p>}
 
         {replies.length > 0 && (
           <section ref={resultsRef} tabIndex={-1} aria-label={isExample ? 'Example reply options' : 'Your reply options'} className="mb-6 scroll-mt-24 outline-none">
@@ -646,8 +653,8 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               </>
             ) : (
               <>
-                <p className="mb-1 text-xs font-bold uppercase tracking-widest text-emerald-300">Your replies are ready</p>
-                <h2 className="mb-3 text-xl font-bold">Which one sounds like you?</h2>
+                <p className="mb-1 text-xs font-bold uppercase tracking-widest text-emerald-300">{freeResult ? 'Your free reply is ready' : 'Your replies are ready'}</p>
+                <h2 className="mb-3 text-xl font-bold">{freeResult ? 'Make it yours.' : 'Which one sounds like you?'}</h2>
               </>
             )}
             <div className="space-y-2">
@@ -666,13 +673,20 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                     <button onClick={() => setEditingReply(editingReply === reply.replyId ? null : reply.replyId)} className={`min-h-11 text-xs font-semibold text-brand-soft hover:text-white ${embedded ? homeStyles.composerEdit : ''}`}>{editingReply === reply.replyId ? 'Done editing' : 'Make it sound like you'}</button>
                     {!isExample && copiedReply === reply.replyId && <button onClick={() => handleSent(reply)} disabled={sentReply === reply.replyId} className="min-h-10 text-xs font-semibold text-emerald-200 disabled:opacity-60">{sentReply === reply.replyId ? 'Marked as sent by you' : 'I sent this (optional)'}</button>}
                   </div>
-                  {freeResult && !isExample && copiedReply === reply.replyId && !passDismissed && !showProOffer && (
+                  {freeResult && !isExample && !passDismissed && !showProOffer && (
                     <aside className="mt-2 rounded-xl border border-brand/30 bg-brand/10 px-3 pt-3 text-sm text-white">
-                      <p>Want help with the next text, too?</p>
-                      <p className="mt-1 text-xs text-white/80">Unlimited replies for 72 hours from payment. $3.99 once. No renewal.</p>
+                      <p className="font-bold">Keep the conversation going</p>
+                      <div className="my-2 grid gap-2 text-xs text-white/80 sm:grid-cols-2">
+                        {(['spicier', 'softer'] as const).map(tone => (
+                          <span key={tone} className="flex items-center gap-2 rounded-lg border border-white/15 px-2 py-2">
+                            <Lock aria-hidden="true" className="h-3 w-3" />{replyLabels[tone]} · Pro
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-1 text-xs text-white/80">Get three options on new replies and unlimited coaching for 72 hours from payment. $3.99 once. No renewal.</p>
                       <div className="flex flex-wrap items-center justify-between gap-x-3">
-                        <Link className="inline-flex min-h-11 items-center font-bold text-brand-soft underline" href="/pricing?plan=weekend" onClick={() => track('upgrade_clicked', { source, from: 'after_copy', plan: 'weekend' })}>View Weekend Pass</Link>
-                        <button type="button" className="min-h-11 text-white/80" onClick={() => setPassDismissed(true)}>Stay free</button>
+                        <Link className="inline-flex min-h-11 items-center font-bold text-brand-soft underline" href="/pricing?plan=weekend" onClick={() => track('upgrade_clicked', { source, from: copiedReply ? 'after_copy' : 'intro_preview', plan: 'weekend' })}>Get Weekend Pass · $3.99</Link>
+                        <button type="button" className="min-h-11 text-white/80" onClick={() => setPassDismissed(true)}>Not now</button>
                       </div>
                     </aside>
                   )}
@@ -686,8 +700,8 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               </button>
             )}
             {!isExample && <div className={`mt-4 rounded-2xl border border-brand/25 bg-brand/10 p-4 ${embedded ? homeStyles.composerSave : ''}`}>
-              <h3 className="font-bold">Save this reply and keep the thread free.</h3>
-              <p className="mb-3 mt-1 text-xs leading-relaxed text-white/55">Create a free account to save the thread and return when they answer.</p>
+              <h3 className="font-bold">Save this conversation for free.</h3>
+              <p className="mb-3 mt-1 text-xs leading-relaxed text-white/55">Keep your thread with a free account. Saving does not reset the preview.</p>
               <Link href={`/login?mode=signup&redirect=${encodeURIComponent('/app?restore=1')}`} onClick={() => { savePendingThread(); track('signup_cta_click', { source, from: 'social_inline_result', handoff: 'restore_thread' }); }} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-brand-ink hover:bg-brand-soft ${embedded ? homeStyles.composerSaveButton : ''}`}>
                 <BookmarkPlus className="h-4 w-4" /> Save this conversation free
               </Link>
@@ -780,7 +794,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
             </div>
             <div className="flex items-start gap-2">
               <span className="text-emerald-400 text-[11px] font-bold mt-0.5">✓</span>
-              <span className="text-white/75">Uses the text you paste to suggest three reply options. You choose, edit, and send.</span>
+              <span className="text-white/75">Uses the text you paste to suggest a reply. You choose, edit, and send.</span>
             </div>
           </div>
         </div>}

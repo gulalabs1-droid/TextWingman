@@ -8,11 +8,11 @@ function source(path: string): string {
   return readFileSync(resolve(process.cwd(), path), 'utf8');
 }
 
-test('public plan wording uses the shared free allowance and rolling-window constants', () => {
+test('public plan wording uses the shared free allowance without a daily reset', () => {
   for (const path of ['app/page.tsx', 'app/features/page.tsx', 'app/login/page.tsx', 'app/pricing/page.tsx', 'app/share/[slug]/page.tsx']) {
     const contents = source(path);
     assert.match(contents, /FREE_REPLY_LIMIT/, path);
-    assert.match(contents, /REPLY_USAGE_WINDOW_HOURS/, path);
+    assert.doesNotMatch(contents, /REPLY_USAGE_WINDOW_HOURS|rolling 24-hour window/, path);
     assert.doesNotMatch(contents, /\b(?:5|five)\s+(?:free\s+)?(?:replies|uses|messages)\b/i, path);
   }
 });

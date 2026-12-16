@@ -8,7 +8,7 @@ import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { getUserTier, ensureAdminAccess, hasPro } from "@/lib/entitlements";
 import { getContextCategory, COACHING_PHILOSOPHY, DRAFT_LABELS, TONE_OPTIONS } from "@/lib/context-category";
-import { buildRequestAnalytics, type RequestAnalytics } from "@/lib/analytics-server";
+import { buildRequestAnalytics } from "@/lib/analytics-server";
 import { chatParams } from '@/lib/models';
 import { clipText, rateLimit, sanitizeChatHistory, tooManyRequests } from '@/lib/api-guards';
 import { chooseEngine, coachMode } from '@/lib/coach-routing';
@@ -16,7 +16,7 @@ import { diversify, qualityRubric, repeatedSlot } from '@/lib/reply-diversity';
 import { replySafetyInstructions } from '@/lib/reply-safety';
 import { getClientIp } from '@/lib/request-identity';
 import { parseCoachReply, visibleCoachText, type CoachStreamEvent } from '@/lib/coach-stream';
-import { FREE_REPLY_LIMIT, freeLimitReached, replyUsageCutoff } from '@/lib/usage-limits';
+import { reserveIntro, releaseIntro, exhausted } from '@/lib/intro-use';
 import { buildProfileBlock, loadCoachProfile } from '@/lib/coach-profile';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -28,69 +28,6 @@ function getSupabaseAdmin() {
   return createSupabaseAdminClient(url, key);
 }
 
-async function trackFreeUsage(req: Request, userId: string | null, requestAnalytics: RequestAnalytics) {
-  const supabase = getSupabaseAdmin();
-  if (!supabase) {
-    console.error("Strategy chat usage tracking unavailable");
-    return NextResponse.json(
-      { error: "Service temporarily unavailable. Please try again." },
-      { status: 503 }
-    );
-  }
-
-  const cutoffTime = replyUsageCutoff();
-  const { ip, fingerprint, userAgent } = requestAnalytics.identity;
-
-  let query = supabase
-    .from("usage_logs")
-    .select("*", { count: "exact", head: true })
-    .eq("action", "generate_reply")
-    .gte("created_at", cutoffTime);
-
-  if (userId) {
-    query = query.eq("user_id", userId);
-  } else {
-    query = query.or(`ip_address.eq.${ip},fingerprint.eq.${fingerprint}`);
-  }
-
-  const { count, error: countError } = await query;
-  if (countError) {
-    console.error("Strategy chat usage check failed:", countError);
-    return NextResponse.json(
-      { error: "Unable to verify usage. Please try again." },
-      { status: 503 }
-    );
-  }
-
-  if (freeLimitReached(count || 0)) {
-    return NextResponse.json(
-      {
-        error: "Usage limit reached",
-        message: `You've reached your limit of ${FREE_REPLY_LIMIT} free uses per 24 hours. Upgrade to Pro for unlimited access.`,
-      },
-      { status: 429 }
-    );
-  }
-
-  const { data: usageLog, error: insertError } = await supabase.from("usage_logs").insert({
-    ip_address: ip,
-    user_id: userId,
-    user_agent: userAgent,
-    action: "generate_reply",
-    fingerprint,
-    metadata: requestAnalytics.metadata,
-  }).select('id').single();
-
-  if (insertError) {
-    console.error("Strategy chat usage insert failed:", insertError);
-    return NextResponse.json(
-      { error: "Unable to track usage. Please try again." },
-      { status: 503 }
-    );
-  }
-
-  return usageLog?.id || null;
-}
 
 // ── Option 2: Context Extraction Agent ──────────────────
 interface ContextExtraction {
@@ -221,7 +158,7 @@ export async function POST(req: Request) {
 
   // Who Coach is talking to: name, local time, texting style, what has worked.
   // Loads alongside the usage check; it never blocks or fails a reply.
-  const profilePromise = loadCoachProfile(user?.id || null, body?.you, context).catch(() => null);
+  const profilePromise = isPro ? loadCoachProfile(user?.id || null, body?.you, context).catch(() => null) : Promise.resolve(null);
 
   const preference = coachMode(body?.coachMode);
   const engine = chooseEngine(preference, isPro, userMessage);
@@ -233,11 +170,7 @@ export async function POST(req: Request) {
   });
   let usageLogId: string | null = null;
 
-  if (!isPro) {
-    const usageResult = await trackFreeUsage(req, user?.id || null, requestAnalytics);
-    if (usageResult instanceof NextResponse) return usageResult;
-    usageLogId = usageResult;
-  } else {
+  if (isPro) {
     // Reserve a server-side event for Pro users too; mark it successful only
     // after the model returns a usable response.
     const adminDb = getSupabaseAdmin();
@@ -362,7 +295,7 @@ ${safety}`;
 
   // Build messages array from chat history
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
-    { role: "system", content: systemPrompt },
+    { role: "system", content: isPro ? systemPrompt : systemPrompt + '\nPreview: provide only one suggested text, in DRAFT.shorter. Leave the other slots empty. No additional suggestions in prose.' },
     ...chatHistory,
     { role: "user", content: userMessage },
   ];
@@ -374,6 +307,12 @@ ${safety}`;
     max_tokens: thorough ? 1000 : 700,
   });
 
+  const previewDb = isPro ? null : getSupabaseAdmin();
+  if (!isPro) {
+    if (!previewDb) return NextResponse.json({ error: 'Try again shortly.' }, { status: 503 });
+    usageLogId = await reserveIntro(previewDb, req, user?.id || null, requestAnalytics);
+    if (!usageLogId) return NextResponse.json(exhausted, { status: 429 });
+  }
   // Separate coaching from the optional DRAFT block, verify drafts for Pro, and mark the usage row successful.
   const finalize = async (raw: string) => {
     const parsed = parseCoachReply(raw);
@@ -399,6 +338,11 @@ ${safety}`;
       if (!repeatedSlot(checked) || repeatedSlot(draft)) draft = checked;
     }
 
+    if (!isPro) {
+      const single = draft?.shorter || draft?.softer || draft?.spicier;
+      if (!raw.trim() || /DRAFT:/i.test(parsed.reply) || (draft && !single?.trim())) throw new Error('Invalid preview');
+      draft = single ? { shorter: single } : null;
+    }
     if (usageLogId) {
       const adminDb = getSupabaseAdmin();
       if (adminDb) {
@@ -428,13 +372,14 @@ ${safety}`;
           for await (const chunk of completion) {
             raw += chunk.choices[0]?.delta?.content || '';
             const visible = visibleCoachText(raw);
-            if (visible.length > shown) {
+            if (isPro && visible.length > shown) {
               send(controller, { t: 'delta', v: visible.slice(shown) });
               shown = visible.length;
             }
           }
           send(controller, { t: 'done', ...(await finalize(raw)) });
         } catch (error) {
+          if (previewDb) await releaseIntro(previewDb, req, user?.id || null);
           console.error('Strategy chat stream failed:', error);
           send(controller, { t: 'error' });
         } finally {
@@ -448,8 +393,12 @@ ${safety}`;
     });
   }
 
-  const completion = await openai.chat.completions.create(params);
-  const result = await finalize(completion.choices[0].message.content || "");
+  const result = await openai.chat.completions.create(params)
+    .then(completion => finalize(completion.choices[0].message.content || ""))
+    .catch(async error => {
+      if (previewDb) await releaseIntro(previewDb, req, user?.id || null);
+      throw error;
+    });
 
   return NextResponse.json({ ...result, context_extraction: contextData });
 }

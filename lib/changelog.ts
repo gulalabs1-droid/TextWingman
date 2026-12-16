@@ -10,6 +10,19 @@ export type ChangelogEntry = {
 // Add new entries at the TOP of this array (newest first)
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '5.1.0',
+    date: '2026-12-15',
+    title: 'One free preview, then choose your plan',
+    description: 'The daily allowance has changed to one introductory use shared by Quick Reply and Coach.',
+    type: 'feature',
+    highlights: [
+      'Try one editable reply or one Coach message. Examples do not use your preview.',
+      'Saving a conversation is still free. Creating an account does not refill the preview.',
+      'Get three options on new reply generations and continued coaching with the $3.99 Weekend Pass or a Pro subscription.',
+      'The pass lasts 72 hours from payment and never renews. Existing paid plans are unchanged.',
+    ],
+  },
+  {
     version: '5.0.0',
     date: '2026-12-14',
     title: 'Coach at your pace',

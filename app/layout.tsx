@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Text Wingman — Get the Best Dating Text Reply",
-  description: "Paste their message or upload a screenshot. Get short, confident dating-text replies plus why they work. Start free with no account or card.",
+  description: "Paste their message or upload a screenshot. Get one free reply you can edit and copy with no account or card.",
   keywords: ["AI text replies", "what to text back", "texting help", "AI wingman", "dating app reply", "how to reply to text", "vibe check", "tone translator", "text message assistant"],
   authors: [{ name: "Gula Labs" }],
   creator: "Gula Labs",
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Stop Overthinking Your Next Text | Text Wingman",
-    description: "Paste their message or upload a screenshot. Get the best dating-text reply plus why it works. Free to try.",
+    description: "Paste their message or upload a screenshot. Try one free reply you can edit and copy.",
     type: "website",
     locale: "en_US",
     siteName: "Text Wingman",

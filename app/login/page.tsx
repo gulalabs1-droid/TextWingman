@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Loader2, Mail, Send } from 'lucide-react'
 import { track } from '@/lib/analytics'
-import { FREE_REPLY_LIMIT, REPLY_USAGE_WINDOW_HOURS } from '@/lib/usage-limits'
+import { FREE_REPLY_LIMIT } from '@/lib/usage-limits'
 import { isSavedThreadReturn, safeReturnPath } from '@/lib/navigation'
 import { ARRIVAL_STORAGE_KEY } from '@/lib/first-run'
 import {
@@ -334,7 +334,7 @@ export default function LoginPage() {
         )}
 
         {mode === 'signup' && (step === 'email' || step === 'password') && (
-          <p className="text-center text-xs text-white/45">Free plan: {FREE_REPLY_LIMIT} uses per {REPLY_USAGE_WINDOW_HOURS} hours · No card required for Free</p>
+          <p className="text-center text-xs text-white/45">Free plan: {FREE_REPLY_LIMIT} one-time preview · No card required for Free</p>
         )}
       </main>
 

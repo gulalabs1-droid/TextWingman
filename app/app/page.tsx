@@ -681,7 +681,7 @@ function CoachDraftCards({
                         {!isPro && (
                           <button onClick={onUpgrade} className="flex w-full items-center gap-2 px-3 py-2 rounded-xl bg-brand/[0.06] border border-brand/15 hover:bg-brand/[0.10] transition-all mt-1 text-left">
                             <Shield className="h-3 w-3 text-brand shrink-0" />
-                            <span className="text-xs text-brand/60 flex-1">Pro scores 6 options and picks the best one</span>
+                            <span className="text-xs text-brand/60 flex-1">Unlock two more styles and continued coaching · $3.99 for 72 hours</span>
                             <span className="text-xs text-brand/40">→</span>
                           </button>
                         )}
@@ -703,20 +703,9 @@ export default function AppPage() {
   const [usageCount, setUsageCount] = useState(0);
   const [remainingReplies, setRemainingReplies] = useState(FREE_REPLY_LIMIT);
   const [showPaywall, setShowPaywall] = useState(false);
-  // When the next free use comes back, so the upgrade sheet can say so.
-  const [nextFreeAt, setNextFreeAt] = useState<string | null>(null);
   const [upgradePlan, setUpgradePlan] = useState<UpgradePlanChoice>('weekend');
   const [upgradeTrigger, setUpgradeTrigger] = useState<'free_limit' | 'deep_analysis'>('free_limit');
-  useEffect(() => {
-    // The limit is usually hit mid-session, after usage was first loaded: refresh the reset time.
-    if (!showPaywall) return;
-    let active = true;
-    fetch('/api/usage')
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => { if (active && data) setNextFreeAt(typeof data.nextFreeAt === 'string' ? data.nextFreeAt : null); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [showPaywall]);
+
   const [usageLimit, setUsageLimit] = useState(FREE_REPLY_LIMIT);
   const [passEnd, setPassEnd] = useState('');
   const [isPro, setIsPro] = useState(false);
@@ -998,7 +987,7 @@ export default function AppPage() {
           setUsageCount(data.usageCount);
           setRemainingReplies(data.remaining);
           if (data.limit) setUsageLimit(data.limit);
-          setNextFreeAt(typeof data.nextFreeAt === 'string' ? data.nextFreeAt : null);
+
           // Store user info for checkout
           if (data.userId) setUserId(data.userId);
           // Check if user is Pro (unlimited or has active subscription)
@@ -1316,7 +1305,7 @@ export default function AppPage() {
       if (typeof data.usageCount === 'number') setUsageCount(data.usageCount);
       if (typeof data.remaining === 'number') setRemainingReplies(data.remaining);
       if (typeof data.limit === 'number') setUsageLimit(data.limit);
-      setNextFreeAt(typeof data.nextFreeAt === 'string' ? data.nextFreeAt : null);
+
     } catch {
       // Keep the last known count if the refresh is temporarily unavailable.
     }
@@ -1624,7 +1613,7 @@ export default function AppPage() {
         } catch (err: any) {
           const msg = err?.message || '';
           if (msg.includes('401') || msg.toLowerCase().includes('auth')) {
-            setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: "Sign in to get coaching on your screenshots. It's free." }]);
+            setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: "Sign in to check your screenshot coaching access." }]);
           } else if (msg.includes('403')) {
             setStrategyChatHistory(prev => [...prev, { role: 'assistant', content: "Upgrade to Pro to unlock Deep Analysis — 6 scored candidates, winner badge, full strategy breakdown." }]);
           } else {
@@ -1850,8 +1839,8 @@ export default function AppPage() {
       open={showPaywall}
       trigger={upgradeTrigger}
       initialPlan={upgradePlan}
-      usageLimit={usageLimit}
-      nextFreeAt={nextFreeAt}
+
+
       signedIn={Boolean(userId)}
       onCheckout={handleCheckout}
       onClose={() => { setShowPaywall(false); setUpgradeTrigger('free_limit'); }}
@@ -1953,7 +1942,7 @@ export default function AppPage() {
                     <p className="text-sm font-bold">
                       {usageCount >= usageLimit 
                         ? 'Free limit reached' 
-                        : `${remainingReplies} free ${remainingReplies === 1 ? 'use' : 'uses'} left in your 24-hour window`}
+                        : 'One free preview available'}
                     </p>
                     <p className="text-xs text-sage">
                       {Math.min(usageCount, usageLimit)}/{usageLimit} used
@@ -2025,7 +2014,7 @@ export default function AppPage() {
                 </div>
               ) : (
                 <Link href="/pricing?src=coach_sidebar" className="group flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 hover:border-brand/30 transition-colors">
-                  <span className="text-xs text-sage"><span className="font-bold text-cream">{Math.max(0, remainingReplies)} of {usageLimit}</span> free replies left</span>
+                  <span className="text-xs text-sage"><span className="font-bold text-cream">{Math.max(0, remainingReplies)} of {usageLimit}</span> previews left</span>
                   <span className="text-xs font-bold text-brand group-hover:underline">Go unlimited</span>
                 </Link>
               )}
@@ -2316,7 +2305,7 @@ export default function AppPage() {
                             track('draft_tweaked', { tweak: key });
                             void handleStrategyChatSendWithMsg(prompt);
                           } : undefined}
-                          onUpgrade={() => { setUpgradeTrigger('deep_analysis'); setShowPaywall(true); }}
+                          onUpgrade={() => { setUpgradeTrigger('free_limit'); setShowPaywall(true); }}
                         />
                       )}
                     </div>

@@ -4,8 +4,9 @@ import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getUserTier, ensureAdminAccess, hasPro } from '@/lib/entitlements';
 import { buildRequestAnalytics } from '@/lib/analytics-server';
-import { validateMessage } from '@/lib/quick-reply';
-import { FREE_REPLY_LIMIT, freeLimitReached, replyUsageCutoff } from '@/lib/usage-limits';
+import { validateMessage, validateQuickReplies } from '@/lib/quick-reply';
+import { rateLimit, tooManyRequests } from '@/lib/api-guards';
+import { reserveIntro, releaseIntro, exhausted } from '@/lib/intro-use';
 
 // Use service role key to bypass RLS for usage tracking
 function getSupabaseAdmin() {
@@ -94,73 +95,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cutoffTime = replyUsageCutoff();
-    // Build count query
-    let query = supabase
-      .from('usage_logs')
-      .select('*', { count: 'exact', head: true })
-      .eq('action', 'generate_reply')
-      .gte('created_at', cutoffTime);
-    
-    if (userId) {
-      // Logged-in user: count only their own usage (not shared IP)
-      query = query.eq('user_id', userId);
-    } else {
-      // Anonymous: check by IP OR fingerprint (catches incognito/VPN)
-      query = query.or(`ip_address.eq.${ip},fingerprint.eq.${fingerprint}`);
-    }
-    
-    const { count, error: fetchError } = await query;
-
-    // FAIL-CLOSED: If count query fails, deny
-    if (fetchError) {
-      console.error('Usage check query failed — blocking request:', fetchError);
-      return NextResponse.json(
-        { error: 'Unable to verify usage. Please try again.' },
-        { status: 503 }
-      );
-    }
-
-    const usageCount = count ?? 0;
-
-    if (freeLimitReached(usageCount)) {
-      return NextResponse.json(
-        { 
-          error: 'Usage limit reached',
-          message: `You've reached your limit of ${FREE_REPLY_LIMIT} free uses per 24 hours. Upgrade to Pro for unlimited access.`,
-        },
-        { status: 429 }
-      );
-    }
-
-    // Log usage BEFORE generating (so we never generate without logging)
+    const limit = rateLimit(`intro-reply:${userId || ip}`, 10, 60_000);
+    if (!limit.ok) return tooManyRequests(limit.retryAfter);
     const pendingMetadata = requestAnalytics.metadata;
-    const { data: usageLog, error: insertError } = await supabase
-      .from('usage_logs')
-      .insert({
-        ip_address: ip,
-        user_id: userId,
-        user_agent: userAgent,
-        action: 'generate_reply',
-        fingerprint: fingerprint,
-        metadata: pendingMetadata,
-      })
-      .select('id')
-      .single();
-    
-    // FAIL-CLOSED: If we can't log usage, deny
-    if (insertError) {
-      console.error('Usage log insert failed — blocking request:', insertError);
-      return NextResponse.json(
-        { error: 'Unable to track usage. Please try again.' },
-        { status: 503 }
-      );
+    const id = await reserveIntro(supabase, request, userId, pendingMetadata);
+    if (!id) return NextResponse.json(exhausted, { status: 429 });
+    const usageLog = { id };
+    let replies;
+    try {
+      const options = process.env.TEXT_WINGMAN_AGENT_ID
+        ? await generateRepliesWithAgent(message, context)
+        : await generateReplies(message, context, customContext, userIntent);
+      replies = validateQuickReplies(options).slice(0, 1);
+    } catch (error) {
+      await releaseIntro(supabase, request, userId);
+      throw error;
     }
-
-    // Generate replies using OpenAI
-    const replies = process.env.TEXT_WINGMAN_AGENT_ID
-      ? await generateRepliesWithAgent(message, context)
-      : await generateReplies(message, context, customContext, userIntent);
 
     // Mark the pre-authorized usage row complete only after a real result exists.
     if (usageLog?.id) {

@@ -9,12 +9,12 @@ import {
 } from '../lib/usage-limits';
 import { hasPro } from '../lib/entitlements';
 
-test('free users can make three uses in a rolling 24-hour window', () => {
-  assert.equal(FREE_REPLY_LIMIT, 3);
+test('one preview is separate from daily reporting', () => {
+  assert.equal(FREE_REPLY_LIMIT, 1);
   assert.equal(REPLY_USAGE_WINDOW_HOURS, 24);
   assert.equal(replyUsageCutoff(Date.parse('2026-11-10T12:00:00Z')), '2026-11-09T12:00:00.000Z');
-  assert.deepEqual([0, 1, 2, 3, 4].map(remainingFreeUses), [3, 2, 1, 0, 0]);
-  assert.deepEqual([0, 1, 2, 3, 4].map(freeLimitReached), [false, false, false, true, true]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(remainingFreeUses), [1, 0, 0, 0, 0]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(freeLimitReached), [false, true, true, true, true]);
 });
 
 test('Pro and Elite access remain separate from the free allowance', () => {

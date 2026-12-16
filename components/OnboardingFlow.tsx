@@ -240,7 +240,7 @@ export default function OnboardingFlow() {
             <section key="start" className="animate-in fade-in slide-in-from-bottom-3 duration-300">
               <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-black leading-tight outline-none">Start with a real text.</h1>
               <p className="mt-2 text-[15px] leading-relaxed text-white/60">
-                You get {FREE_REPLY_LIMIT} free replies every 24 hours. Pick how you want to bring in the conversation.
+                You get {FREE_REPLY_LIMIT} one-time preview. Pick how you want to bring in the conversation.
               </p>
               <div className="mt-6 space-y-2.5">
                 <button
@@ -269,7 +269,7 @@ export default function OnboardingFlow() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-bold text-white/90">Paste their message</span>
-                    <span className="block text-sm text-white/60">Get three replies in seconds</span>
+                    <span className="block text-sm text-white/60">Try one editable reply</span>
                   </span>
                   <ArrowRight className="h-5 w-5 shrink-0 text-white/50" />
                 </button>
