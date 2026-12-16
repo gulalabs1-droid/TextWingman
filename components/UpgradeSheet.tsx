@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Crown, Loader2, X } from 'lucide-react';
 import { track } from '@/lib/analytics';
-import { formatTimeUntil } from '@/lib/usage-limits';
+
 import { ANNUAL_MONTHLY_EQUIVALENT_DISPLAY, ANNUAL_SAVINGS_PERCENT, PLAN_PRICES } from '@/lib/pricing';
 
 export type UpgradePlan = 'annual' | 'monthly' | 'weekend';
@@ -21,34 +21,33 @@ const BENEFITS = [
  * it: the person keeps their conversation and their unsent message in view,
  * which is the moment they most want the answer.
  */
-export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'weekend', usageLimit, nextFreeAt, signedIn, onCheckout, onClose }: {
+export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'weekend', signedIn, onCheckout, onClose }: {
   open: boolean;
   /** Preselected plan, e.g. the one they chose before signing up. */
   initialPlan?: UpgradePlan;
   trigger?: UpgradeTrigger;
-  usageLimit: number;
-  nextFreeAt: string | null;
+
   signedIn: boolean;
   onCheckout: (plan: UpgradePlan) => Promise<void> | void;
   onClose: () => void;
 }) {
   const [plan, setPlan] = useState<UpgradePlan>('weekend');
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+
   const primaryRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setPlan(initialPlan);
-    track('paywall_viewed', { trigger, signed_in: signedIn, has_reset_time: Boolean(nextFreeAt) });
+    track('paywall_viewed', { trigger, signed_in: signedIn });
     const previousFocus = document.activeElement as HTMLElement | null;
     primaryRef.current?.focus();
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') dismiss('escape'); };
     window.addEventListener('keydown', onKey);
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+
     return () => {
       window.removeEventListener('keydown', onKey);
-      window.clearInterval(timer);
+
       previousFocus?.focus?.();
     };
     // Re-run only when the sheet opens; tracking a view per open.
@@ -62,11 +61,10 @@ export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'week
     onClose();
   }
 
-  const wait = formatTimeUntil(nextFreeAt, now);
-  const headline = trigger === 'deep_analysis' ? 'Deep Analysis is a Pro feature' : `You've used your ${usageLimit} free replies`;
+  const headline = trigger === 'deep_analysis' ? 'Deep Analysis is a Pro feature' : "You've used your free preview";
   const subline = trigger === 'deep_analysis'
     ? 'Coach writes 6 options, scores each one and picks the reply most likely to land.'
-    : 'Keep going with Pro, or wait for your next free reply.';
+    : 'Get three reply options and continued coaching.';
 
   const choose = async () => {
     if (busy) return;
@@ -143,7 +141,7 @@ export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'week
 
         {trigger === 'free_limit' && (
           <p className="mt-3 border-t border-line pt-3 text-center text-xs text-sage">
-            {wait ? <>Not ready? Your next free reply is back in <strong className="text-cream">{wait}</strong>.</> : 'Not ready? Free replies come back 24 hours after each use.'}
+            Your preview does not reset. Saving your conversation is still free.
           </p>
         )}
       </div>

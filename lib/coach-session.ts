@@ -116,6 +116,6 @@ export function coachSessionFromPending(pending: PendingThread): { history: Rest
   }
   const hasDraft = Boolean(draft.shorter || draft.spicier || draft.softer);
   const history: RestoredCoachMessage[] = [{ role: 'user', content: receivedMessagePrompt(last) }];
-  if (hasDraft) history.push({ role: 'assistant', content: 'Here are the replies from before. Pick one, or tell me what to change.', draft });
+  if (hasDraft) history.push({ role: 'assistant', content: Object.values(draft).filter(Boolean).length === 1 ? 'Here is your saved reply.' : 'Here are the replies from before. Pick one, or tell me what to change.', draft });
   return { history, threadText: lines.length ? lines.join('\n') : `Them: ${last}` };
 }

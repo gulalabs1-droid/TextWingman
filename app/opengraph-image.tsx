@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { BRAND, BrandIcon } from '@/lib/brand-icon';
 
-export const alt = 'Text Wingman. Say less. Text better. Three replies, your call.';
+export const alt = 'Text Wingman. Say less. Text better. Your reply, your call.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -36,7 +36,7 @@ export default async function OGImage() {
             TEXT BETTER.
           </div>
           <div style={{ display: 'flex', marginTop: '28px', fontSize: '30px', lineHeight: 1.35, color: BRAND.sage, maxWidth: '860px' }}>
-            Paste their text or drop a screenshot. Get three replies that sound like you.
+            Paste their text or drop a screenshot. Get one free reply you can edit.
           </div>
         </div>
 

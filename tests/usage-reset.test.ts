@@ -1,24 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatTimeUntil, nextFreeUseAt } from '../lib/usage-limits';
+import { introKeys, reserveIntro, introUsed, releaseIntro } from '../lib/intro-use';
+import { validateQuickReplies } from '../lib/quick-reply';
 
-const now = Date.parse('2026-11-19T12:00:00Z');
-
-test('the next free use returns 24 hours after the oldest use in the window', () => {
-  assert.equal(nextFreeUseAt('2026-11-18T15:30:00Z', now), '2026-11-19T15:30:00.000Z');
+test('preview cannot send premium drafts, paid output still requires all three', () => {
+  const values = ['shorter','spicier','softer'].map(tone => ({tone, text:tone}));
+  assert.deepEqual(validateQuickReplies(values,true), values.slice(0,1));
+  assert.deepEqual(validateQuickReplies(values),values);
+  assert.throws(() => validateQuickReplies(values.slice(0,1)));
+  assert.throws(() => validateQuickReplies([],true));
 });
 
-test('no reset time when there is no use or it has already expired', () => {
-  assert.equal(nextFreeUseAt(null, now), null);
-  assert.equal(nextFreeUseAt('not a date', now), null);
-  assert.equal(nextFreeUseAt('2026-11-18T11:00:00Z', now), null);
-});
-
-test('the wait reads naturally', () => {
-  assert.equal(formatTimeUntil('2026-11-19T15:12:00Z', now), '3h 12m');
-  assert.equal(formatTimeUntil('2026-11-19T15:00:00Z', now), '3h');
-  assert.equal(formatTimeUntil('2026-11-19T12:45:00Z', now), '45m');
-  assert.equal(formatTimeUntil('2026-11-19T12:00:30Z', now), 'under a minute');
-  assert.equal(formatTimeUntil('2026-11-19T11:00:00Z', now), null);
-  assert.equal(formatTimeUntil(null, now), null);
+test('one atomic claim across Coach, guest, login and retries', async () => {
+  const req = new Request('https://example.com', {headers:{cookie:'tw_vid=abc'}});
+  const other = new Request('https://example.com', {headers:{cookie:'tw_vid=xyz'}});
+  const ids = new Set<string>();
+  const db = { from: () => ({
+    insert(rows: {id:string}[]) {
+      if (rows.some(row => ids.has(row.id))) return {error:{code:'23505'}};
+      rows.forEach(row => ids.add(row.id));
+      return {error:null};
+    },
+    select: () => ({in: (_: string, keys:string[]) => ({limit: () => ({data:keys.filter(k=>ids.has(k))})})}),
+    delete: () => ({in: (_:string,keys:string[])=>({eq:()=>{keys.forEach(k=>ids.delete(k));return {error:null}}})}),
+  }) } as unknown as Parameters<typeof reserveIntro>[0];
+  assert.notDeepEqual(introKeys(req,null),introKeys(other,null));
+  const claims = await Promise.all([reserveIntro(db,req,null,{}),reserveIntro(db,req,'alice',{})]);
+  assert.equal(claims.filter(Boolean).length,1);
+  assert.equal(await introUsed(db,req,'alice'),true);
+  await releaseIntro(db,req,null);
+  assert.ok(await reserveIntro(db,req,'alice',{}));
+  assert.equal(await reserveIntro(db,other,'alice',{}),null);
+  assert.equal(await reserveIntro(db,req,null,{}),null);
+  assert.ok(await reserveIntro(db,other,'bob',{}));
 });

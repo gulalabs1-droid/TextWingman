@@ -18,7 +18,7 @@ export default async function GuideImage({ params }: { params: Promise<{ slug: s
   const title = guide ? clip(guide.title, 60) : 'Texting guides';
   const theirs = guide ? clip(guide.theirMessage.replace(/\s*✓+/g, ''), 70) : 'what do I even say to this';
   const reply = guide?.goodReplies.find(item => !item.text.startsWith('(')) ?? guide?.goodReplies[0];
-  const better = reply ? clip(reply.text, 80) : 'Get three reply ideas.';
+  const better = reply ? clip(reply.text, 80) : 'get a free reply.';
 
   return new ImageResponse(
     (
