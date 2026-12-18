@@ -10,7 +10,9 @@ import AppNav from '@/components/AppNav';
 import { createClient } from '@/lib/supabase/client';
 import { PLAN_PRICES } from '@/lib/pricing';
 
-const supabase = createClient();
+function getSupabase() {
+  return createClient();
+}
 
 type User = { id: string; email: string };
 type HistoryItem = { id: string; their_message: string; generated_replies: { tone: string; text: string }[]; created_at: string };
@@ -78,7 +80,7 @@ export default function ProfilePage() {
     try {
       const res = await fetch('/api/account/delete', { method: 'DELETE' });
       if (res.ok) {
-        await supabase.auth.signOut();
+        await getSupabase().auth.signOut();
         window.location.href = '/';
       } else {
         const data = await res.json();
@@ -109,7 +111,7 @@ export default function ProfilePage() {
 
   const checkUser = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSupabase().auth.getUser();
       if (user) {
         setUser({ id: user.id, email: user.email || '' });
         fetchHistory(user.id);
@@ -131,21 +133,21 @@ export default function ProfilePage() {
 
   const fetchSubscription = async (userId: string) => {
     try {
-      const { data, error } = await supabase.from('subscriptions').select('plan_type, status, current_period_end').eq('user_id', userId).in('status', ['active', 'trialing']).maybeSingle();
+      const { data, error } = await getSupabase().from('subscriptions').select('plan_type, status, current_period_end').eq('user_id', userId).in('status', ['active', 'trialing']).maybeSingle();
       if (data && !error) setSubscription(data);
     } catch { console.error('Error fetching subscription'); }
   };
 
   const fetchEntitlement = async (userId: string) => {
     try {
-      const { data, error } = await supabase.from('entitlements').select('tier, source').eq('user_id', userId).maybeSingle();
+      const { data, error } = await getSupabase().from('entitlements').select('tier, source').eq('user_id', userId).maybeSingle();
       if (data && !error) setEntitlement(data);
     } catch { console.error('Error fetching entitlement'); }
   };
 
   const fetchHistory = async (userId: string) => {
     try {
-      const { data, error } = await supabase.from('reply_history').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20);
+      const { data, error } = await getSupabase().from('reply_history').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20);
       if (error) throw error;
       setHistory(data || []);
     } catch { console.error('Error fetching history'); }
@@ -166,11 +168,11 @@ export default function ProfilePage() {
     setAuthLoading(true);
     try {
       if (isSignUp) {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { error } = await getSupabase().auth.signUp({ email, password });
         if (error) throw error;
         toast({ title: 'Check your email', description: 'We sent you a confirmation link' });
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await getSupabase().auth.signInWithPassword({ email, password });
         if (error) throw error;
         if (data.user) {
           setUser({ id: data.user.id, email: data.user.email || '' });
@@ -185,7 +187,7 @@ export default function ProfilePage() {
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    await getSupabase().auth.signOut();
     setUser(null);
     setHistory([]);
     toast({ title: 'Signed out', description: 'See you next time!' });

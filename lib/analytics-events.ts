@@ -63,7 +63,7 @@ const CLIENT_EVENTS = new Set([
   'guide_cta_click',
   'auth_code_sent', 'auth_code_failed', 'onboarding_started',
   'onboarding_completed', 'first_run_start', 'screenshot_selected',
-  'free_limit_reached', 'return_visit',
+  'free_limit_reached', 'return_visit', 'upgrade_clicked',
 ]);
 
 const CLIENT_ONLY_OUTCOMES: Record<string, string> = {

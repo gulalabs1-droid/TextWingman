@@ -25,6 +25,7 @@ import { MAX_SCREENSHOT_BYTES, dataUrlBytes, validateMessage, validateScreenshot
 import { compressImage } from '@/lib/compress-image';
 import { ScreenshotViewer } from '@/components/ScreenshotViewer';
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
+import { LimitUpgradeCard } from '@/components/LimitUpgradeCard';
 import homeStyles from '@/app/homepage.module.css';
 
 // Pre-written so examples are instant and never use a visitor's free generations.
@@ -99,6 +100,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
   const [showProOffer, setShowProOffer] = useState(false);
   const [freeResult, setFreeResult] = useState(false);
   const [passDismissed, setPassDismissed] = useState(false);
+  const [nextFreeAt, setNextFreeAt] = useState<Date | null>(null);
   const copiedTexts = useRef<Record<string, string>>({});
   const generationInFlight = useRef(false);
   const resultsRef = useRef<HTMLElement>(null);
@@ -216,8 +218,17 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       });
       const data = await response.json();
       if (!response.ok) {
-        setLimitReached(response.status === 429);
-        if (response.status === 429) track('free_limit_reached', { source, from: 'social_inline' });
+        const isLimit = response.status === 429;
+        setLimitReached(isLimit);
+        if (isLimit) {
+          track('free_limit_reached', { source, from: 'social_inline' });
+          fetch('/api/usage')
+            .then(res => res.ok ? res.json() : null)
+            .then(usage => {
+              if (usage?.nextFreeAt) setNextFreeAt(new Date(usage.nextFreeAt));
+            })
+            .catch(() => {});
+        }
         throw new Error(data.message || data.error || 'Could not generate replies. Please try again.');
       }
       const generationId = createReplyGenerationId();
@@ -610,15 +621,18 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           </div>
 
           <p className="mt-2.5 text-[11px] text-white/60 text-center">
-            No account or card to try · {FREE_REPLY_LIMIT} one-time preview · 3 options with Pro
+            No account or card to try · {FREE_REPLY_LIMIT} free a day · 3 options with Pro
           </p>
 
-          {replyError && (
+          {limitReached ? (
+            <div className="mt-3">
+              <LimitUpgradeCard nextFreeAt={nextFreeAt} source={source} />
+            </div>
+          ) : replyError ? (
             <div role="alert" className="mt-3 rounded-xl border border-red-300/20 bg-red-300/5 p-3 text-sm text-red-100">
               <p>{replyError}</p>
-              {limitReached && <Link href="/pricing?plan=weekend" className="mt-2 inline-block font-bold underline">See plans from $3.99 · 72 hours, no renewal</Link>}
             </div>
-          )}
+          ) : null}
 
           {replies.length === 0 && !generating && (
           <button

@@ -1771,10 +1771,11 @@ export default function AppPage() {
     }
     track('checkout_started', { plan, source, from: 'app_paywall' });
     try {
+      const promo = plan === 'monthly' ? 'FIRSTMONTH' : undefined;
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan, analytics: { attribution: captureAttribution() } }),
+        body: JSON.stringify({ plan, promo, analytics: { attribution: captureAttribution() } }),
       });
       const data = await res.json();
       if (data.url) {

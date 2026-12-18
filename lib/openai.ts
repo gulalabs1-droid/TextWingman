@@ -4,13 +4,19 @@ import { diversify, qualityRubric } from '@/lib/reply-diversity';
 import { replySafetyInstructions } from '@/lib/reply-safety';
 import { chatParams } from '@/lib/models';
 
-if (!process.env.OPENAI_API_KEY) {
-  throw new Error('Missing OPENAI_API_KEY environment variable');
-}
+let openaiClient: OpenAI | null = null;
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+function getOpenAI(): OpenAI {
+  if (!openaiClient) {
+    if (!process.env.OPENAI_API_KEY) {
+      throw new Error('Missing OPENAI_API_KEY environment variable');
+    }
+    openaiClient = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+  return openaiClient;
+}
 
 export type ToneType = 'shorter' | 'spicier' | 'softer';
 
@@ -127,7 +133,7 @@ Return ONLY a JSON object. Include a reserve only when two options overlap, usin
 export async function generateReplies(message: string, context?: string, customContext?: string, userIntent?: string): Promise<GeneratedReply[]> {
   try {
     const safetyInstructions = replySafetyInstructions(message);
-    const completion = await openai.chat.completions.create(chatParams('reply', {
+    const completion = await getOpenAI().chat.completions.create(chatParams('reply', {
       messages: [
         { role: 'system', content: `${buildSystemPrompt(context, customContext, userIntent)}\n\n${safetyInstructions}` },
         { role: 'user', content: `Generate 3 reply options for this message: "${message}"` }
@@ -160,6 +166,7 @@ export async function generateRepliesWithAgent(message: string, context?: string
   }
 
   try {
+    const openai = getOpenAI();
     const thread = await openai.beta.threads.create();
     
     await openai.beta.threads.messages.create(thread.id, {

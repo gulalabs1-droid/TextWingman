@@ -50,7 +50,7 @@ export default function OnboardingFlow() {
   useEffect(() => {
     let cancelled = false
     const pendingThread = hasFreshPendingThread()
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    supabase.auth.getUser().then(({ data: { user } }: { data: { user: { user_metadata?: { pending_invite_code?: unknown; full_name?: string; name?: string } } | null } }) => {
       if (cancelled) return
       pendingInviteCode.current = user?.user_metadata?.pending_invite_code ?? null
       setHasDestination(pendingThread || Boolean(pendingInviteCode.current))

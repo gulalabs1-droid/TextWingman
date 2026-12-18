@@ -12,7 +12,9 @@ import { createClient } from '@/lib/supabase/client';
 import { SUPPORT_EMAIL } from '@/lib/contact';
 import { BILLING_STATUSES, billingStatusLabel, needsBillingHelp, type BillingStatus } from '@/lib/billing-display';
 
-const supabase = createClient();
+function getSupabase() {
+  return createClient();
+}
 
 type Subscription = {
   plan_type: 'monthly' | 'weekly' | 'annual' | 'unknown';
@@ -38,7 +40,7 @@ export default function BillingPage() {
 
   const checkUser = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSupabase().auth.getUser();
       if (user) {
         setUser({ id: user.id, email: user.email || '' });
         await fetchSubscription(user.id);
@@ -53,7 +55,7 @@ export default function BillingPage() {
 
   const fetchSubscription = async (userId: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await getSupabase()
         .from('subscriptions')
         .select('plan_type, status, current_period_end, created_at, stripe_subscription_id')
         .eq('user_id', userId)
@@ -63,7 +65,7 @@ export default function BillingPage() {
 
       if (error) throw error;
       if (data?.length) {
-        const current = data.find(item => item.status === 'active' || item.status === 'trialing') || data[0];
+        const current = data.find((item: { status: BillingStatus }) => item.status === 'active' || item.status === 'trialing') || data[0];
         setSubscription(current as Subscription);
         setMultipleSubscriptions(data.length > 1);
         // Calculate days active

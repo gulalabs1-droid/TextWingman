@@ -191,13 +191,15 @@ export default function LoginPage() {
     goToStep('password')
   }
 
+  const isCheckoutFlow = redirectUrl && selectedPlan && !isReplySaveFlow
+
   const heading = step === 'code' || step === 'signup-confirmation'
     ? 'Check your email'
     : step === 'password'
-      ? mode === 'signin' ? 'Welcome back' : isReplySaveFlow ? 'Save your thread' : 'Create your free account'
+      ? mode === 'signin' ? 'Welcome back' : isReplySaveFlow ? 'Save your thread' : isCheckoutFlow ? 'One quick step: create your account' : 'Create your free account'
       : mode === 'signin'
         ? 'Welcome back'
-        : isReplySaveFlow ? 'Save your thread' : 'Create your free account'
+        : isReplySaveFlow ? 'Save your thread' : isCheckoutFlow ? 'One quick step: create your account' : 'Create your free account'
 
   const subheading = step === 'signup-confirmation'
     ? <>If this email can be used, we&apos;ll send a confirmation link to <span className="font-semibold text-white">{email.trim()}</span>. Open it to continue. If you already have an account, sign in instead.</>
@@ -206,12 +208,12 @@ export default function LoginPage() {
       ? <>We sent a code to <span className="font-semibold text-white">{email.trim()}</span>. Copy it and paste it here. Keep this page open.</>
       : <>We sent a link to <span className="font-semibold text-white">{email.trim()}</span>. Tap it to finish. You&apos;ll be signed in right away.</>
     : step === 'password'
-      ? mode === 'signin' ? 'Sign in to pick up where you left off.' : 'Confirm your email after signup, or use the email link below.'
+      ? mode === 'signin' ? 'Sign in to pick up where you left off.' : isCheckoutFlow ? 'Then you go straight to secure checkout. Your free replies and saved thread come with you.' : 'Confirm your email after signup, or use the email link below.'
       : mode === 'signin'
         ? `Enter your email and we will send you a sign-in ${EMAIL_CODE_ENABLED ? 'code' : 'link'}. No password needed.`
         : isReplySaveFlow
           ? 'Free account. Keep this reply and come back when they answer.'
-          : redirectUrl && selectedPlan ? 'Create an account to review your selected plan.' : 'Save your conversations and come back when they answer.'
+          : isCheckoutFlow ? 'Then you go straight to secure checkout. Your free replies and saved thread come with you.' : 'Save your conversations and come back when they answer.'
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#0e0c11] p-4 text-white">

@@ -5,9 +5,9 @@ import { createPortal } from 'react-dom';
 import { Check, Crown, Loader2, X } from 'lucide-react';
 import { track } from '@/lib/analytics';
 
-import { ANNUAL_MONTHLY_EQUIVALENT_DISPLAY, ANNUAL_SAVINGS_PERCENT, PLAN_PRICES } from '@/lib/pricing';
+import { ANNUAL_MONTHLY_EQUIVALENT_DISPLAY, ANNUAL_SAVINGS_PERCENT, PLAN_PRICES, FIRST_MONTH_PROMO_CODE, FIRST_MONTH_PRICE_DISPLAY } from '@/lib/pricing';
 
-export type UpgradePlan = 'annual' | 'monthly' | 'weekend';
+export type UpgradePlan = 'annual' | 'monthly' | 'weekend' | 'pass7';
 export type UpgradeTrigger = 'free_limit' | 'deep_analysis';
 
 const BENEFITS = [
@@ -61,10 +61,10 @@ export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'week
     onClose();
   }
 
-  const headline = trigger === 'deep_analysis' ? 'Deep Analysis is a Pro feature' : "You've used your free preview";
+  const headline = trigger === 'deep_analysis' ? 'Deep Analysis is a Pro feature' : "You've used today's 3 free replies";
   const subline = trigger === 'deep_analysis'
     ? 'Coach writes 6 options, scores each one and picks the reply most likely to land.'
-    : 'Get three reply options and continued coaching.';
+    : 'Your next free reply unlocks in a few hours. Or keep going now:';
 
   const choose = async () => {
     if (busy) return;
@@ -122,9 +122,9 @@ export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'week
         </ul>
 
         <div className="mt-5 grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Choose a plan">
-          <div className="col-span-2 grid">{tile('weekend', 'Weekend Pass', '$3.99 once', '72 hours from payment · No renewal')}</div>
-          {tile('annual', 'Annual', `${ANNUAL_MONTHLY_EQUIVALENT_DISPLAY}/mo`, `${PLAN_PRICES.annual.displayAmount} billed yearly`, `Save ${ANNUAL_SAVINGS_PERCENT}%`)}
-          {tile('monthly', 'Monthly', `${PLAN_PRICES.monthly.displayAmount}/mo`, 'Billed monthly')}
+          <div className="col-span-2 grid">{tile('pass7', '7-Day Pass', `${PLAN_PRICES.pass7.displayAmount} once`, '7 days of Pro · One-time, no subscription')}</div>
+          {tile('monthly', 'Monthly', `${FIRST_MONTH_PRICE_DISPLAY} first mo`, `Then ${PLAN_PRICES.monthly.displayAmount}/mo`, 'Launch offer')}
+          {tile('annual', 'Annual', `${ANNUAL_MONTHLY_EQUIVALENT_DISPLAY}/mo`, `${PLAN_PRICES.annual.displayAmount}/yr`, `${ANNUAL_SAVINGS_PERCENT}% off`)}
         </div>
 
         <button
@@ -135,15 +135,13 @@ export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'week
           className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-base font-black text-brand-ink transition-colors hover:bg-brand-soft disabled:opacity-70"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-          {signedIn && plan === 'weekend' ? 'Continue for $3.99' : signedIn ? `Continue with ${plan === 'annual' ? 'Annual' : 'Monthly'}` : 'Create account and continue'}
+          {signedIn && plan === 'pass7' ? `Continue for ${PLAN_PRICES.pass7.displayAmount}` : signedIn && plan === 'weekend' ? 'Continue for $3.99' : signedIn ? `Continue with ${plan === 'annual' ? 'Annual' : 'Monthly'}` : 'Create account and continue'}
         </button>
-        <p className="mt-2 text-center text-[11px] text-sage/80">{plan === 'weekend' ? 'One payment' : 'Renews automatically · Cancel anytime'} · Stripe Checkout</p>
+        <p className="mt-2 text-center text-[11px] text-sage/80">{plan === 'pass7' || plan === 'weekend' ? 'One payment · No subscription' : 'Renews automatically · Cancel anytime'} · Stripe Checkout</p>
 
-        {trigger === 'free_limit' && (
-          <p className="mt-3 border-t border-line pt-3 text-center text-xs text-sage">
-            Your preview does not reset. Saving your conversation is still free.
-          </p>
-        )}
+        <p className="mt-3 border-t border-line pt-3 text-center text-xs text-sage">
+          You still review and send every reply. We never touch your inbox.
+        </p>
       </div>
     </div>,
     document.body,

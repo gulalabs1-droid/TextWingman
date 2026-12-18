@@ -522,8 +522,10 @@ export async function getGrowthCommandCenter(
     : [];
   const activePaidIds = new Set(verifiedActiveSubscriptions.map(sub => sub.userId).filter((id): id is string => Boolean(id)));
   const convertedPaidIds = new Set(verifiedConvertedSubscriptions.map(sub => sub.userId).filter((id): id is string => Boolean(id)));
+  const isSubscriptionPlan = (plan: string | null): plan is 'monthly' | 'weekly' | 'annual' =>
+    plan === 'monthly' || plan === 'weekly' || plan === 'annual';
   const usedPricesVerified = verifiedActiveSubscriptions.every(subscription =>
-    subscription.planType && stripeSnapshot.priceConfig[subscription.planType].matchesApp,
+    subscription.planType && isSubscriptionPlan(subscription.planType) && stripeSnapshot.priceConfig[subscription.planType].matchesApp,
   );
   const currentMrr = stripeSnapshot.connected && usedPricesVerified
     ? verifiedActiveSubscriptions.reduce((total, subscription) => total + monthlyEquivalent(subscription.planType), 0)

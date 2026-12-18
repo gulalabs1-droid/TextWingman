@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { stripe, PRICING } from '@/lib/stripe';
+import { stripe, PRICING, isPass7Available } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
 import { SITE_URL } from '@/lib/site';
 import { getAdminSupabase } from '@/lib/admin';
@@ -12,20 +12,32 @@ import { sanitizeAttribution } from '@/lib/analytics-privacy';
 import { PASS_PRICE, PASS_DURATION, readPass } from '@/lib/weekend-pass';
 import { getUserTier, hasPro } from '@/lib/entitlements';
 
+const PROMO_CODE_PATTERN = /^[A-Z0-9]{3,20}$/;
+
 export async function POST(request: NextRequest) {
   // Preview currently shares production services, including checkout locks.
   if (process.env.VERCEL_ENV === 'preview') {
     return NextResponse.json({ error: 'Checkout is disabled in preview.' }, { status: 503 });
   }
   try {
-    const { plan, trial, analytics } = await request.json();
+    const { plan, trial, analytics, promo } = await request.json();
 
-    if (!plan || !['monthly', 'weekly', 'annual', 'weekend'].includes(plan)) {
+    const validPlans = ['monthly', 'weekly', 'annual', 'weekend', 'pass7'];
+    if (!plan || !validPlans.includes(plan)) {
       return NextResponse.json(
         { error: 'Invalid plan' },
         { status: 400 }
       );
     }
+    
+    if (plan === 'pass7' && !isPass7Available()) {
+      return NextResponse.json(
+        { error: '7-day pass is not currently available.' },
+        { status: 400 }
+      );
+    }
+    
+    const promoCode = typeof promo === 'string' && PROMO_CODE_PATTERN.test(promo) ? promo : null;
 
     if (trial !== undefined && typeof trial !== 'boolean') {
       return NextResponse.json(
@@ -97,7 +109,7 @@ export async function POST(request: NextRequest) {
       if (hasPro(access.tier) || access.isAdmin) return conflict('You already have Pro access.');
       const blocker = await findCheckoutBlocker({
         stripe, userId, email: userEmail, records: records || [],
-        knownPriceIds: new Set(Object.values(PRICING).map(value => value.priceId)),
+        knownPriceIds: new Set(Object.values(PRICING).map(value => value.priceId).filter(Boolean)),
       });
       if (blocker) return conflict('Check your existing billing or open checkout before buying a pass.');
       const session = await stripe.checkout.sessions.create({
@@ -110,7 +122,6 @@ export async function POST(request: NextRequest) {
       }, { idempotencyKey: 'weekend-' + userId + '-' + (previous || 'first') });
       if (!session.livemode || session.amount_total !== 399 || session.currency !== 'usd' || !session.url)
         throw new Error('Unexpected Weekend Pass checkout');
-      // Persist only a lookup pointer before releasing the URL. Stripe remains authoritative.
       const { data, error } = await db.auth.admin.updateUserById(userId, {
         app_metadata: { weekend_session: session.id, weekend_until: session.expires_at * 1000 + PASS_DURATION },
       });
@@ -118,13 +129,72 @@ export async function POST(request: NextRequest) {
         throw new Error('Could not attach Weekend Pass checkout');
       return NextResponse.json({ url: session.url });
     }
+    
+    if (plan === 'pass7') {
+      const access = await getUserTier(userId, userEmail);
+      if (hasPro(access.tier) || access.isAdmin) return conflict('You already have Pro access.');
+      const blocker = await findCheckoutBlocker({
+        stripe, userId, email: userEmail, records: records || [],
+        knownPriceIds: new Set(Object.values(PRICING).map(value => value.priceId).filter(Boolean)),
+      });
+      if (blocker === 'existing_subscription') return conflict('You already have Pro. The 7-day pass is for new users.');
+      
+      const checkoutPlan = 'pass7' as CheckoutPlan;
+      const planConfig = PRICING.pass7;
+      
+      const candidate = (): CheckoutAttempt => {
+        const attemptId = randomUUID();
+        const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
+        const metadata = { user_id: userId, email: userEmail, checkout_guard_id: attemptId, plan: 'pass7', ...trackingMetadata, ...(promoCode ? { promo: promoCode } : {}) };
+        return {
+          user_id: userId,
+          attempt_id: attemptId,
+          plan: checkoutPlan,
+          stripe_session_id: null,
+          expires_at: new Date(expiresAt * 1000).toISOString(),
+          session_params: {
+            line_items: [{ price: planConfig.priceId, quantity: 1 }],
+            mode: 'payment',
+            expires_at: expiresAt,
+            success_url: `${SITE_URL}/app?${successParams.toString()}`,
+            cancel_url: `${SITE_URL}/pricing?plan=pass7`,
+            customer_email: userEmail || undefined,
+            client_reference_id: userId,
+            metadata,
+            payment_intent_data: { metadata },
+          },
+        };
+      };
+      
+      const result = await guardedCheckout({
+        stripe,
+        store: checkoutGuardStore(db),
+        userId,
+        plan: checkoutPlan,
+        candidate,
+        findBlocker: async () => null,
+      });
+      if ('url' in result) return NextResponse.json({ url: result.url });
+      return NextResponse.json({ error: 'Checkout is being prepared. Please try again shortly.' }, { status: 503 });
+    }
+    
     const checkoutPlan = plan as CheckoutPlan;
     const planConfig = PRICING[checkoutPlan];
+
+    let discountConfig: { discounts?: Array<{ promotion_code: string }>; allow_promotion_codes?: boolean } = { allow_promotion_codes: true };
+    if (promoCode) {
+      try {
+        const promoCodes = await stripe.promotionCodes.list({ code: promoCode, active: true, limit: 1 });
+        if (promoCodes.data.length > 0) {
+          discountConfig = { discounts: [{ promotion_code: promoCodes.data[0].id }] };
+        }
+      } catch {}
+    }
 
     const candidate = (): CheckoutAttempt => {
       const attemptId = randomUUID();
       const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
-      const metadata = { user_id: userId, email: userEmail, checkout_guard_id: attemptId, ...trackingMetadata };
+      const metadata = { user_id: userId, email: userEmail, checkout_guard_id: attemptId, ...trackingMetadata, ...(promoCode ? { promo: promoCode } : {}) };
       return {
         user_id: userId,
         attempt_id: attemptId,
@@ -137,7 +207,7 @@ export async function POST(request: NextRequest) {
           expires_at: expiresAt,
           success_url: `${SITE_URL}/app?${successParams.toString()}`,
           cancel_url: `${SITE_URL}/app?${cancelParams.toString()}`,
-          allow_promotion_codes: true,
+          ...discountConfig,
           customer_email: userEmail || undefined,
           client_reference_id: userId,
           metadata,

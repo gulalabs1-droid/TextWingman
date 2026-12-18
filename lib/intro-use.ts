@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getRequestIdentity } from './request-identity';
+import { replyUsageCutoff } from './usage-limits';
 
 // A stable primary key lets Postgres arbitrate concurrent claims across both generators.
 // Never use an analytics override or a shared IP alone as the guest identity.
@@ -20,7 +21,44 @@ export async function introUsed(db: SupabaseClient, request: Request, userId: st
   return data.length > 0;
 }
 
-export const exhausted = { error: 'Usage limit reached', message: 'Your one free preview is complete. Keep going with a $3.99 Weekend Pass or Pro.' };
+export type UsageStats = {
+  count: number;
+  oldestAt: Date | null;
+};
+
+export async function getUsageStats(db: SupabaseClient, request: Request, userId: string | null): Promise<UsageStats> {
+  const cutoff = replyUsageCutoff();
+  const { fingerprint, visitorId, ip } = getRequestIdentity(request);
+  
+  let query = db.from('usage_logs')
+    .select('created_at')
+    .eq('action', 'generate_reply')
+    .gte('created_at', cutoff)
+    .order('created_at', { ascending: true });
+  
+  if (userId) {
+    query = query.eq('user_id', userId);
+  } else {
+    const identityFilter = fingerprint || visitorId;
+    if (identityFilter) {
+      query = query.eq('fingerprint', identityFilter);
+    } else if (ip) {
+      query = query.eq('ip_address', ip);
+    } else {
+      return { count: 0, oldestAt: null };
+    }
+  }
+  
+  const { data, error } = await query;
+  if (error) throw new Error('Unable to check usage stats');
+  
+  const count = data?.length ?? 0;
+  const oldestAt = data && data.length > 0 ? new Date(data[0].created_at) : null;
+  
+  return { count, oldestAt };
+}
+
+export const exhausted = { error: 'Usage limit reached', message: "You've used today's 3 free replies." };
 
 export async function reserveIntro(db: SupabaseClient, request: Request, userId: string | null, metadata: object) {
   const { ip, userAgent, fingerprint } = getRequestIdentity(request);

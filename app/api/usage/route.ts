@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getUserTier, ensureAdminAccess, hasPro } from '@/lib/entitlements';
-import { introUsed } from '@/lib/intro-use';
-import { FREE_REPLY_LIMIT, freeLimitReached, remainingFreeUses } from '@/lib/usage-limits';
+import { introUsed, getUsageStats } from '@/lib/intro-use';
+import { FREE_REPLY_LIMIT, freeLimitReached, remainingFreeUses, nextFreeAt } from '@/lib/usage-limits';
 
 let supabase: SupabaseClient | null = null;
 
@@ -99,9 +99,11 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const usageCount = Number(await introUsed(getSupabase(), request, userId));
+    const usageStats = await getUsageStats(getSupabase(), request, userId);
+    const usageCount = usageStats.count;
     const remaining = remainingFreeUses(usageCount);
     const canGenerate = !freeLimitReached(usageCount);
+    const nextFreeDate = freeLimitReached(usageCount) ? nextFreeAt(usageStats.oldestAt) : null;
 
     return NextResponse.json({
       usageCount,
@@ -109,7 +111,7 @@ export async function GET(request: NextRequest) {
       limit: userLimit,
       canGenerate,
       resetHours: null,
-      nextFreeAt: null,
+      nextFreeAt: nextFreeDate?.toISOString() ?? null,
       isPro: false,
       isBetaTester,
       userId: userId,

@@ -28,7 +28,14 @@ import { qualityRubric, similarReply, weightedScore } from '@/lib/reply-diversit
 import { replySafetyInstructions } from '@/lib/reply-safety';
 import { buildProfileBlock, loadCoachProfile } from '@/lib/coach-profile';
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+let openaiClient: OpenAI | null = null;
+
+function getOpenAI(): OpenAI {
+  if (!openaiClient) {
+    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return openaiClient;
+}
 
 function getSupabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -91,7 +98,7 @@ async function moderateInput(text: string): Promise<{
   categories: Record<string, boolean> | null;
 }> {
   try {
-    const res = await openai.moderations.create({ input: text });
+    const res = await getOpenAI().moderations.create({ input: text });
     const result = res.results[0];
     return {
       flagged: result.flagged,
@@ -108,7 +115,7 @@ async function extractContext(
   goal: Goal,
   relationshipContext: string
 ): Promise<ContextExtraction> {
-  const res = await openai.chat.completions.create(chatParams('reply', {
+  const res = await getOpenAI().chat.completions.create(chatParams('reply', {
     messages: [
       {
         role: "system",
@@ -172,7 +179,7 @@ async function generateCandidates(
           .join("\n")}\n`
       : "";
 
-  const res = await openai.chat.completions.create(chatParams('reply', {
+  const res = await getOpenAI().chat.completions.create(chatParams('reply', {
     messages: [
       {
         role: "system",
@@ -249,7 +256,7 @@ async function criticAndSelect(
   goal: Goal,
   profileBlock = ""
 ): Promise<CriticResult> {
-  const res = await openai.chat.completions.create(chatParams('deep', {
+  const res = await getOpenAI().chat.completions.create(chatParams('deep', {
     messages: [
       {
         role: "system",
@@ -356,7 +363,7 @@ async function coachResponse(
     ? `\nTHEIR CONVERSATION THREAD (from screenshot — this is the conversation the user is asking about):\n${threadText}\n`
     : "";
 
-  const res = await openai.chat.completions.create(chatParams('reply', {
+  const res = await getOpenAI().chat.completions.create(chatParams('reply', {
     messages: [
       {
         role: "system",

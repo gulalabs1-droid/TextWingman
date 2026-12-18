@@ -12,12 +12,15 @@ export const PRICING = {
   },
   monthly: {
     price: PLAN_PRICES.monthly.amount,
-    // Price IDs are public Stripe references; keep this fallback deploy-safe.
     priceId: process.env.STRIPE_PRICE_ID_MONTHLY || 'price_1U9FJCHpik4qZqqSxWQOqixC',
   },
   annual: {
     price: PLAN_PRICES.annual.amount,
     priceId: process.env.STRIPE_PRICE_ID_ANNUAL || 'price_annual',
+  },
+  pass7: {
+    price: PLAN_PRICES.pass7.amount,
+    priceId: process.env.STRIPE_PRICE_ID_PASS_7D || '',
   },
 };
 
@@ -27,5 +30,10 @@ export function planForStripePriceId(priceId: string | null | undefined): Billin
   if (priceId === PRICING.weekly.priceId) return 'weekly';
   if (priceId === PRICING.monthly.priceId) return 'monthly';
   if (priceId === PRICING.annual.priceId) return 'annual';
+  if (PRICING.pass7.priceId && priceId === PRICING.pass7.priceId) return 'pass7';
   return null;
+}
+
+export function isPass7Available(): boolean {
+  return Boolean(PRICING.pass7.priceId);
 }

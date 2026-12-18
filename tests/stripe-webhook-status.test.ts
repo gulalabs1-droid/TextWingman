@@ -124,6 +124,60 @@ test('signed current-version subscription webhooks update stored access', async 
     }));
     assert.equal(missingResponse.status, 500);
     subscriptions.retrieve = originalRetrieve;
+    
+    returnRows = true;
+    const checkoutSessions = appStripe.checkout.sessions as unknown as { listLineItems: (id: string, opts: { limit: number }) => Promise<{ data: Array<{ price: { id: string } }> }> };
+    const originalListLineItems = checkoutSessions.listLineItems;
+    checkoutSessions.listLineItems = async () => ({ data: [{ price: { id: process.env.STRIPE_PRICE_ID_PASS_7D || '' } }] });
+    
+    const entitlementUpserts: Array<Record<string, unknown>> = [];
+    const originalFetchForPass7 = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const url = new URL(request.url);
+      if (url.pathname === '/rest/v1/entitlements' && request.method === 'POST') {
+        entitlementUpserts.push(await request.json() as Record<string, unknown>);
+        return new Response(JSON.stringify([{ id: 'ent_test' }]), {
+          status: 200, headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.pathname === '/rest/v1/entitlements' && request.method === 'GET') {
+        return new Response(JSON.stringify(null), {
+          status: 200, headers: { 'content-type': 'application/json' },
+        });
+      }
+      return originalFetchForPass7(input, init);
+    };
+    
+    process.env.STRIPE_PRICE_ID_PASS_7D = 'price_pass7_test';
+    const pass7Payload = JSON.stringify({
+      id: 'evt_pass7', object: 'event', type: 'checkout.session.completed',
+      data: { object: { 
+        id: 'cs_pass7_test', 
+        mode: 'payment', 
+        client_reference_id: userId, 
+        metadata: { user_id: userId, plan: 'pass7' },
+        payment_status: 'paid'
+      } },
+    });
+    const pass7Signature = stripe.webhooks.generateTestHeaderString({ payload: pass7Payload, secret: 'whsec_local_test_only' });
+    const pass7Response = await POST(new NextRequest('https://example.invalid/api/webhooks/stripe', {
+      method: 'POST', headers: { 'stripe-signature': pass7Signature }, body: pass7Payload,
+    }));
+    assert.equal(pass7Response.status, 200);
+    assert.equal(entitlementUpserts.length, 1);
+    assert.equal(entitlementUpserts[0]?.tier, 'pro');
+    assert.equal(entitlementUpserts[0]?.source, 'stripe');
+    assert.ok(entitlementUpserts[0]?.expires_at);
+    
+    const expiresAt = new Date(entitlementUpserts[0].expires_at as string);
+    const now = Date.now();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    assert.ok(expiresAt.getTime() > now);
+    assert.ok(expiresAt.getTime() <= now + sevenDaysMs + 60000);
+    
+    globalThis.fetch = originalFetchForPass7;
+    checkoutSessions.listLineItems = originalListLineItems;
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) {

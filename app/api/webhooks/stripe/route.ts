@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { planForStripePriceId, stripe } from '@/lib/stripe';
+import { planForStripePriceId, stripe, PRICING } from '@/lib/stripe';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
 import { subscriptionPeriodEnd } from '@/lib/stripe-subscription';
+
+const PASS_7D_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 let supabase: SupabaseClient | null = null;
 
@@ -54,23 +56,73 @@ export async function POST(request: NextRequest) {
         
         console.log('Checkout completed:', session.id);
         
+        if (session.mode === 'payment' && session.metadata?.plan === 'pass7') {
+          const userId = session.client_reference_id || session.metadata?.user_id;
+          if (!userId) {
+            console.error('No user_id found in pass7 checkout session:', session.id);
+            break;
+          }
+          
+          const pass7PriceId = process.env.STRIPE_PRICE_ID_PASS_7D;
+          if (!pass7PriceId) {
+            console.error('STRIPE_PRICE_ID_PASS_7D not configured');
+            break;
+          }
+          
+          const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 1 });
+          const priceId = lineItems.data[0]?.price?.id;
+          
+          if (priceId !== pass7PriceId) {
+            console.error('Unexpected price in pass7 checkout:', { sessionId: session.id, priceId, expected: pass7PriceId });
+            break;
+          }
+          
+          const now = Date.now();
+          const newExpiry = new Date(now + PASS_7D_DURATION_MS);
+          
+          const { data: existing } = await getSupabase()
+            .from('entitlements')
+            .select('expires_at')
+            .eq('user_id', userId)
+            .single();
+          
+          const existingExpiry = existing?.expires_at ? new Date(existing.expires_at) : null;
+          const finalExpiry = existingExpiry && existingExpiry.getTime() > now 
+            ? new Date(existingExpiry.getTime() + PASS_7D_DURATION_MS)
+            : newExpiry;
+          
+          const { error } = await getSupabase()
+            .from('entitlements')
+            .upsert({
+              user_id: userId,
+              tier: 'pro',
+              source: 'stripe',
+              expires_at: finalExpiry.toISOString(),
+              updated_at: new Date().toISOString(),
+            }, { onConflict: 'user_id' });
+          
+          if (error) {
+            console.error('Error storing pass7 entitlement:', error);
+            throw error;
+          } else {
+            console.log('Pass7 entitlement granted for user:', userId, 'expires:', finalExpiry.toISOString());
+          }
+          break;
+        }
+        
         if (session.customer && session.subscription) {
-          // Get subscription details
           const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
           const priceId = subscription.items.data[0]?.price?.id;
           const periodEnd = subscriptionPeriodEnd(subscription);
           
-          // Never guess a plan when Stripe sends an unknown or legacy price.
           const planType = planForStripePriceId(priceId) || 'unknown';
           if (planType === 'unknown') {
             console.error('Unsupported Stripe price on checkout:', { sessionId: session.id, priceId });
           }
 
-          // Get user_id from client_reference_id (preferred) or metadata
           const userId = session.client_reference_id || session.metadata?.user_id;
 
           if (userId) {
-            // Upsert subscription - Stripe is the ONLY writer
             const { error } = await getSupabase()
               .from('subscriptions')
               .upsert({

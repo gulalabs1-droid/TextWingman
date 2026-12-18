@@ -7,7 +7,7 @@ import type { SavedSessionMessage } from '@/lib/coach-session';
 export const PENDING_COACH_KEY = 'tw_pending_coach';
 export const PENDING_COACH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-export type UpgradePlanChoice = 'annual' | 'monthly' | 'weekend';
+export type UpgradePlanChoice = 'annual' | 'monthly' | 'weekend' | 'pass7';
 
 export type PendingCoach = {
   savedAt: number;
@@ -35,7 +35,7 @@ export function parsePendingCoach(raw: string | null, now = Date.now()): Pending
       threadText: typeof data.threadText === 'string' ? data.threadText.slice(0, 12_000) : '',
       context: typeof data.context === 'string' ? data.context : null,
       input: typeof data.input === 'string' ? data.input.slice(0, 6_000) : '',
-      plan: data.plan === 'weekend' || data.plan === 'monthly' ? data.plan : 'annual',
+      plan: data.plan === 'weekend' || data.plan === 'monthly' || data.plan === 'pass7' ? data.plan : 'annual',
     };
   } catch {
     return null;
