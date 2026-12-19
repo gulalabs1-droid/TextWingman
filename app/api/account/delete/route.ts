@@ -1,14 +1,14 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthenticatedUser } from '@/lib/supabase/auth';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { hasUnfinishedBilling } from '@/lib/account-deletion';
 import { stripe } from '@/lib/stripe';
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   try {
-    // Verify the user is authenticated
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    // Verify the user is authenticated (supports Bearer token and cookie auth)
+    const auth = await getAuthenticatedUser(request);
+    const user = auth.user;
 
     if (!user) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });

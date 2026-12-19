@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { chatParams } from '@/lib/models';
 import { cleanContactName, cleanRelationship } from '@/lib/conversation-meta';
-import { createClient as createServerClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser } from '@/lib/supabase/auth';
 import { getClientIp } from '@/lib/request-identity';
 import { rateLimit, tooManyRequests } from '@/lib/api-guards';
 
@@ -18,8 +18,9 @@ export async function POST(request: NextRequest) {
   try {
     // Screenshot reading is open to signed-out visitors (landing composer), so
     // throttle per account, or per IP when signed out, to cap vision-model spend.
-    const supabase = await createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    // Supports Bearer token (native apps) and cookie auth (web)
+    const auth = await getAuthenticatedUser(request);
+    const user = auth.user;
     const limit = user
       ? rateLimit(`extract:user:${user.id}`, 30, WINDOW_MS)
       : rateLimit(`extract:ip:${getClientIp(request)}`, 10, WINDOW_MS);

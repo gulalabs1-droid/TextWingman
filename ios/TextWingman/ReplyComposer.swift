@@ -1,22 +1,32 @@
 import SwiftUI
+import PhotosUI
 
 struct ReplyComposer: View {
     @State private var messageText = ""
     @State private var selectedContext: RelationshipContext = .crush
-    @State private var selectedMode: AppMode = .reply
     @State private var isGenerating = false
     @State private var replies: [GeneratedReply] = []
     @State private var editedTexts: [UUID: String] = [:]
     @State private var errorMessage: String?
-    @State private var showImagePicker = false
-    @State private var showCamera = false
-    @State private var selectedImage: UIImage?
+    @State private var selectedImage: PhotosPickerItem?
     @State private var isExtractingText = false
     @State private var isDemo = false
-    @State private var showPricing = false
+    @State private var showPaywall = false
     @State private var limitReached = false
+    @State private var showSignIn = false
+    @State private var showAIConsent = false
+    @State private var pendingAction: PendingAction?
+    
+    @ObservedObject private var authManager = AuthManager.shared
+    @ObservedObject private var usageManager = UsageManager.shared
     
     @FocusState private var isTextFieldFocused: Bool
+    @Environment(\.openURL) private var openURL
+    
+    enum PendingAction {
+        case generate
+        case extractFromImage(Data)
+    }
     
     var body: some View {
         ScrollViewReader { proxy in
@@ -50,6 +60,8 @@ struct ReplyComposer: View {
                 }
                 .padding(.horizontal, Theme.Spacing.md)
                 .padding(.top, Theme.Spacing.md)
+                .frame(maxWidth: 680) // Constrain for iPad/Mac
+                .frame(maxWidth: .infinity)
             }
             .onChange(of: replies) { _, _ in
                 withAnimation {
@@ -58,27 +70,32 @@ struct ReplyComposer: View {
             }
         }
         .background(Theme.ink.ignoresSafeArea())
-        .sheet(isPresented: $showImagePicker) {
-            ImagePicker(image: $selectedImage)
+        .onChange(of: selectedImage) { _, newItem in
+            if let item = newItem {
+                handleImageSelection(item)
+                selectedImage = nil
+            }
         }
-        .sheet(isPresented: $showCamera) {
-            CameraPicker(image: $selectedImage)
-        }
-        .sheet(isPresented: $showPricing) {
-            PricingView(isPresented: $showPricing)
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(isPresented: $showPaywall)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
-        .onChange(of: selectedImage) { _, newImage in
-            if let image = newImage {
-                extractTextFromImage(image)
-                selectedImage = nil
-            }
+        .sheet(isPresented: $showSignIn) {
+            SignInSheet(isPresented: $showSignIn)
+        }
+        .sheet(isPresented: $showAIConsent) {
+            AIConsentModal(isPresented: $showAIConsent, onAccept: {
+                executePendingAction()
+            })
         }
         .safeAreaInset(edge: .bottom) {
             if replies.isEmpty {
                 stickyButton
             }
+        }
+        .task {
+            await usageManager.fetchUsage()
         }
     }
     
@@ -87,10 +104,20 @@ struct ReplyComposer: View {
             HStack {
                 LogoView()
                 Spacer()
-                Button(action: { openWebApp() }) {
-                    Text("Sign in")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Theme.sage.opacity(0.65))
+                
+                if authManager.isAuthenticated {
+                    if let email = authManager.user?.email {
+                        Text(email)
+                            .font(.system(size: 12))
+                            .foregroundColor(Theme.sage.opacity(0.6))
+                            .lineLimit(1)
+                    }
+                } else {
+                    Button(action: { showSignIn = true }) {
+                        Text("Sign in")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Theme.sage.opacity(0.65))
+                    }
                 }
             }
             
@@ -160,7 +187,7 @@ struct ReplyComposer: View {
                         }
                     }
                 
-                Text("Remove names and numbers. Your message is sent to generate replies.")
+                Text("Remove names and numbers before generating. Your text is processed by AI.")
                     .font(.system(size: 12))
                     .foregroundColor(Theme.sage.opacity(0.5))
             }
@@ -182,8 +209,11 @@ struct ReplyComposer: View {
                     .secondaryButtonStyle()
                 }
                 .disabled(isGenerating || isExtractingText)
+                #if canImport(UIKit)
+                .sensoryFeedback(.impact(weight: .medium), trigger: isGenerating)
+                #endif
                 
-                Button(action: { showImagePicker = true }) {
+                PhotosPicker(selection: $selectedImage, matching: .screenshots) {
                     HStack(spacing: 8) {
                         if isExtractingText {
                             ProgressView()
@@ -191,7 +221,7 @@ struct ReplyComposer: View {
                                 .scaleEffect(0.8)
                             Text("Reading…")
                         } else {
-                            Image(systemName: "camera")
+                            Image(systemName: "photo")
                                 .font(.system(size: 14, weight: .semibold))
                             Text("Screenshot")
                         }
@@ -201,12 +231,34 @@ struct ReplyComposer: View {
                 .disabled(isGenerating || isExtractingText)
             }
             
-            Text("No account or card to try · 1 one-time preview · 3 options with Pro")
-                .font(.system(size: 11))
-                .foregroundColor(Theme.sage.opacity(0.6))
-                .frame(maxWidth: .infinity)
+            #if canImport(UIKit)
+            PasteButton(payloadType: String.self) { strings in
+                if let text = strings.first {
+                    messageText = text
+                }
+            }
+            .buttonBorderShape(.roundedRectangle(radius: Theme.Radius.md))
+            .tint(Theme.brand)
+            #endif
+            
+            usageIndicator
         }
         .cardStyle()
+    }
+    
+    private var usageIndicator: some View {
+        Group {
+            if usageManager.isPro || StoreManager.shared.isPro {
+                Text("Pro · Unlimited replies")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.brand)
+            } else {
+                Text("\(usageManager.remaining) of 3 free uses remaining · Resets in 24h")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.sage.opacity(0.6))
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
     
     private var stickyButton: some View {
@@ -257,8 +309,8 @@ struct ReplyComposer: View {
                 .foregroundColor(Theme.error)
             
             if limitReached {
-                Button(action: { showPricing = true }) {
-                    Text("See plans from $3.99 · 72 hours, no renewal")
+                Button(action: { showPaywall = true }) {
+                    Text("See Pro plans starting at $4.99")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(Theme.brand)
                         .underline()
@@ -337,10 +389,26 @@ struct ReplyComposer: View {
             return
         }
         
+        // Check AI consent (Guideline 5.1.2(i))
+        if !AIConsentModal.hasAcceptedConsent {
+            pendingAction = .generate
+            showAIConsent = true
+            return
+        }
+        
+        executeGenerate()
+    }
+    
+    private func executeGenerate() {
         isGenerating = true
         errorMessage = nil
         limitReached = false
         isDemo = false
+        
+        #if canImport(UIKit)
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
+        #endif
         
         Task {
             do {
@@ -355,15 +423,20 @@ struct ReplyComposer: View {
                         editedTexts = [:]
                         isGenerating = false
                     }
+                    
+                    #if canImport(UIKit)
+                    let successGenerator = UINotificationFeedbackGenerator()
+                    successGenerator.notificationOccurred(.success)
+                    #endif
                 }
             } catch let error as APIError {
                 await MainActor.run {
                     isGenerating = false
                     errorMessage = error.errorDescription
-                    limitReached = error == .limitReached
                     
-                    if limitReached {
-                        showPricing = true
+                    if case .limitReached = error {
+                        limitReached = true
+                        showPaywall = true
                     }
                 }
             } catch {
@@ -375,31 +448,74 @@ struct ReplyComposer: View {
         }
     }
     
-    private func extractTextFromImage(_ image: UIImage) {
-        isExtractingText = true
-        errorMessage = nil
-        
+    private func handleImageSelection(_ item: PhotosPickerItem) {
         Task {
-            do {
-                let extractedText = try await APIService.shared.extractText(from: image)
-                
-                await MainActor.run {
-                    messageText = extractedText
-                    isExtractingText = false
-                    generateReplies()
-                }
-            } catch {
-                await MainActor.run {
-                    isExtractingText = false
-                    errorMessage = error.localizedDescription
-                }
+            guard let data = try? await item.loadTransferable(type: Data.self) else {
+                errorMessage = "Could not load the selected image"
+                return
             }
+            
+            // Check AI consent before OCR
+            if !AIConsentModal.hasAcceptedConsent {
+                pendingAction = .extractFromImage(data)
+                showAIConsent = true
+                return
+            }
+            
+            await extractTextFromImageData(data)
         }
     }
     
-    private func openWebApp() {
-        if let url = URL(string: "https://textwingman.app/login") {
-            UIApplication.shared.open(url)
+    private func extractTextFromImageData(_ data: Data) async {
+        await MainActor.run {
+            isExtractingText = true
+            errorMessage = nil
+        }
+        
+        #if canImport(UIKit)
+        guard let image = UIImage(data: data) else {
+            await MainActor.run {
+                isExtractingText = false
+                errorMessage = "Could not process the image"
+            }
+            return
+        }
+        
+        do {
+            let result = try await APIService.shared.extractText(from: image)
+            
+            await MainActor.run {
+                // Don't auto-generate - let user review/redact first
+                messageText = result.text
+                isExtractingText = false
+                
+                // Auto-select relationship context if detected
+                if let relationship = result.relationship {
+                    if let context = RelationshipContext(rawValue: relationship) {
+                        selectedContext = context
+                    }
+                }
+            }
+        } catch {
+            await MainActor.run {
+                isExtractingText = false
+                errorMessage = error.localizedDescription
+            }
+        }
+        #endif
+    }
+    
+    private func executePendingAction() {
+        guard let action = pendingAction else { return }
+        pendingAction = nil
+        
+        switch action {
+        case .generate:
+            executeGenerate()
+        case .extractFromImage(let data):
+            Task {
+                await extractTextFromImageData(data)
+            }
         }
     }
 }
@@ -448,23 +564,6 @@ private struct LogoView: View {
                     .font(.system(size: 18, weight: .heavy))
                     .foregroundColor(Theme.brand)
             }
-        }
-    }
-}
-
-extension APIError: Equatable {
-    static func == (lhs: APIError, rhs: APIError) -> Bool {
-        switch (lhs, rhs) {
-        case (.invalidResponse, .invalidResponse),
-             (.authenticationRequired, .authenticationRequired),
-             (.limitReached, .limitReached),
-             (.invalidImage, .invalidImage),
-             (.noTextFound, .noTextFound):
-            return true
-        case (.serverError(let lhsMsg), .serverError(let rhsMsg)):
-            return lhsMsg == rhsMsg
-        default:
-            return false
         }
     }
 }

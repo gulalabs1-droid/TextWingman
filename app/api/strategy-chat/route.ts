@@ -5,7 +5,7 @@ export const maxDuration = 60;
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
-import { createClient as createServerClient } from "@/lib/supabase/server";
+import { getAuthenticatedUser } from "@/lib/supabase/auth";
 import { getUserTier, ensureAdminAccess, hasPro } from "@/lib/entitlements";
 import { getContextCategory, COACHING_PHILOSOPHY, DRAFT_LABELS, TONE_OPTIONS } from "@/lib/context-category";
 import { buildRequestAnalytics } from "@/lib/analytics-server";
@@ -126,10 +126,9 @@ If a draft already passes all rules, return it unchanged.`,
 
 export async function POST(req: Request) {
   const started = Date.now();
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Supports Bearer token (native apps) and cookie auth (web)
+  const auth = await getAuthenticatedUser(req);
+  const user = auth.user;
 
   let isPro = false;
 

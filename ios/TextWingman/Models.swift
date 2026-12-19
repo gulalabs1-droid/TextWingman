@@ -26,16 +26,24 @@ enum ReplyTone: String, CaseIterable, Identifiable {
 
 enum RelationshipContext: String, CaseIterable, Identifiable {
     case crush = "crush"
+    case partner = "partner"
     case friend = "friend"
     case work = "work"
+    case family = "family"
+    case ex = "ex"
+    case stranger = "stranger"
     
     var id: String { rawValue }
     
     var label: String {
         switch self {
         case .crush: return "Dating"
+        case .partner: return "Partner"
         case .friend: return "Friend"
         case .work: return "Work"
+        case .family: return "Family"
+        case .ex: return "Ex"
+        case .stranger: return "Stranger"
         }
     }
 }
@@ -104,6 +112,8 @@ struct ExtractTextResponse: Decodable {
     let messageCount: Int?
     let confidence: String?
     let platform: String?
+    let contactName: String?
+    let relationship: String?
     let error: String?
     
     enum CodingKeys: String, CodingKey {
@@ -113,42 +123,10 @@ struct ExtractTextResponse: Decodable {
         case messageCount = "message_count"
         case confidence
         case platform
+        case contactName = "contact_name"
+        case relationship
         case error
     }
-}
-
-struct PricingPlan: Identifiable {
-    let id: String
-    let name: String
-    let price: String
-    let detail: String
-    let badge: String?
-    
-    static let weekend = PricingPlan(
-        id: "weekend",
-        name: "Weekend Pass",
-        price: "$3.99 once",
-        detail: "72 hours from payment · No renewal",
-        badge: nil
-    )
-    
-    static let annual = PricingPlan(
-        id: "annual",
-        name: "Annual",
-        price: "$8.33/mo",
-        detail: "$99.99 billed yearly",
-        badge: "Save 36%"
-    )
-    
-    static let monthly = PricingPlan(
-        id: "monthly",
-        name: "Monthly",
-        price: "$12.99/mo",
-        detail: "Billed monthly",
-        badge: nil
-    )
-    
-    static let all: [PricingPlan] = [weekend, annual, monthly]
 }
 
 struct DemoReply {

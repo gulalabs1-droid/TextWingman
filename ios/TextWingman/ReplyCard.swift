@@ -8,6 +8,8 @@ struct ReplyCard: View {
     @State private var isEditing = false
     @State private var localEditText = ""
     @State private var copied = false
+    @State private var showReportSheet = false
+    @State private var reported = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -17,6 +19,14 @@ struct ReplyCard: View {
                     .foregroundColor(Theme.sage.opacity(0.6))
                 
                 Spacer()
+                
+                // Report button (Guideline 1.2)
+                Button(action: { showReportSheet = true }) {
+                    Image(systemName: reported ? "flag.fill" : "flag")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(reported ? Theme.error : Theme.sage.opacity(0.5))
+                }
+                .padding(.trailing, 8)
                 
                 Button(action: copyReply) {
                     HStack(spacing: 6) {
@@ -74,11 +84,49 @@ struct ReplyCard: View {
             RoundedRectangle(cornerRadius: Theme.Radius.lg)
                 .stroke(Color.white.opacity(0.1), lineWidth: 1)
         )
+        .confirmationDialog("Report this reply", isPresented: $showReportSheet, titleVisibility: .visible) {
+            Button("Inappropriate content", role: .destructive) { reportReply(reason: "inappropriate") }
+            Button("Harmful or dangerous", role: .destructive) { reportReply(reason: "harmful") }
+            Button("Poor quality", role: .none) { reportReply(reason: "quality") }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Help us improve by reporting problematic AI-generated content.")
+        }
+    }
+    
+    private func reportReply(reason: String) {
+        reported = true
+        
+        // Send report to backend (fire and forget)
+        Task {
+            let url = URL(string: "https://textwingman.app/api/track")!
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            
+            let body: [String: Any] = [
+                "event": "reply_reported",
+                "data": [
+                    "reason": reason,
+                    "tone": reply.tone.rawValue,
+                    "text_length": reply.text.count
+                ]
+            ]
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            
+            _ = try? await URLSession.shared.data(for: request)
+        }
+        
+        // Show feedback
+        #if canImport(UIKit)
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.success)
+        #endif
     }
     
     private func copyReply() {
         let textToCopy = isEditing ? localEditText : reply.displayText
-        UIPasteboard.general.string = textToCopy
+        ClipboardHelper.copyToClipboard(textToCopy)
         
         withAnimation(.easeInOut(duration: 0.2)) {
             copied = true

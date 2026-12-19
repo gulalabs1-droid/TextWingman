@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { createClient as createServerClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser } from '@/lib/supabase/auth';
 import { getUserTier, ensureAdminAccess, hasPro } from '@/lib/entitlements';
 import { introUsed } from '@/lib/intro-use';
 import { FREE_REPLY_LIMIT, freeLimitReached, remainingFreeUses } from '@/lib/usage-limits';
@@ -24,10 +24,10 @@ function getSupabase() {
 
 export async function GET(request: NextRequest) {
   try {
-    // Check if user is logged in
-    const serverSupabase = await createServerClient();
-    const { data: { user } } = await serverSupabase.auth.getUser();
-    const userId = user?.id || null;
+    // Check if user is logged in (supports Bearer token and cookie auth)
+    const auth = await getAuthenticatedUser(request);
+    const user = auth.user;
+    const userId = auth.userId;
 
     // Check entitlements (includes admin, beta, and Stripe users)
     let isPro = false;

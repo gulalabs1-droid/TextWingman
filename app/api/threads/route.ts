@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { cookies } from 'next/headers';
-import { createClient as createServerClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser } from '@/lib/supabase/auth';
 
 const adminSupabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,16 +20,12 @@ function previewMessage(message: StoredMessage | null) {
   };
 }
 
-async function getUser() {
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  return user;
-}
-
 // GET: List saved threads for current user, or fetch one by ?id=
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUser();
+    // Supports Bearer token (native apps) and cookie auth (web)
+    const auth = await getAuthenticatedUser(request);
+    const user = auth.user;
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -88,7 +83,8 @@ export async function GET(request: NextRequest) {
 // POST: Create or update a saved thread
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUser();
+    const auth = await getAuthenticatedUser(request);
+    const user = auth.user;
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -145,7 +141,8 @@ export async function POST(request: NextRequest) {
 // DELETE: Delete a saved thread
 export async function DELETE(request: NextRequest) {
   try {
-    const user = await getUser();
+    const auth = await getAuthenticatedUser(request);
+    const user = auth.user;
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

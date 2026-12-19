@@ -11,10 +11,15 @@ final class TextWingmanTests: XCTestCase {
     }
     
     func testRelationshipContextCases() {
-        XCTAssertEqual(RelationshipContext.allCases.count, 3)
+        // Now includes: crush, partner, friend, work, family, ex, stranger
+        XCTAssertEqual(RelationshipContext.allCases.count, 7)
         XCTAssertEqual(RelationshipContext.crush.label, "Dating")
+        XCTAssertEqual(RelationshipContext.partner.label, "Partner")
         XCTAssertEqual(RelationshipContext.friend.label, "Friend")
         XCTAssertEqual(RelationshipContext.work.label, "Work")
+        XCTAssertEqual(RelationshipContext.family.label, "Family")
+        XCTAssertEqual(RelationshipContext.ex.label, "Ex")
+        XCTAssertEqual(RelationshipContext.stranger.label, "Stranger")
     }
     
     func testAppModeCases() {
@@ -36,19 +41,6 @@ final class TextWingmanTests: XCTestCase {
         XCTAssertEqual(editedReply.displayText, "original text")
     }
     
-    func testPricingPlans() {
-        XCTAssertEqual(PricingPlan.all.count, 3)
-        
-        XCTAssertEqual(PricingPlan.weekend.id, "weekend")
-        XCTAssertEqual(PricingPlan.weekend.price, "$3.99 once")
-        
-        XCTAssertEqual(PricingPlan.monthly.id, "monthly")
-        XCTAssertEqual(PricingPlan.monthly.price, "$12.99/mo")
-        
-        XCTAssertEqual(PricingPlan.annual.id, "annual")
-        XCTAssertEqual(PricingPlan.annual.badge, "Save 36%")
-    }
-    
     func testDemoReplyExamples() {
         XCTAssertFalse(DemoReply.examples.isEmpty)
         
@@ -66,7 +58,7 @@ final class TextWingmanTests: XCTestCase {
     func testAPIErrorDescriptions() {
         XCTAssertNotNil(APIError.invalidResponse.errorDescription)
         XCTAssertNotNil(APIError.authenticationRequired.errorDescription)
-        XCTAssertNotNil(APIError.limitReached.errorDescription)
+        XCTAssertNotNil(APIError.limitReached("test limit").errorDescription)
         XCTAssertNotNil(APIError.invalidImage.errorDescription)
         XCTAssertNotNil(APIError.noTextFound.errorDescription)
         XCTAssertNotNil(APIError.serverError("test").errorDescription)
@@ -75,10 +67,15 @@ final class TextWingmanTests: XCTestCase {
             APIError.serverError("custom error").errorDescription,
             "custom error"
         )
+        
+        XCTAssertEqual(
+            APIError.limitReached("You've used your 3 free replies").errorDescription,
+            "You've used your 3 free replies"
+        )
     }
     
     func testAPIErrorEquality() {
-        XCTAssertEqual(APIError.limitReached, APIError.limitReached)
+        XCTAssertEqual(APIError.limitReached("same"), APIError.limitReached("same"))
         XCTAssertEqual(APIError.invalidResponse, APIError.invalidResponse)
         XCTAssertEqual(
             APIError.serverError("same"),
@@ -88,7 +85,7 @@ final class TextWingmanTests: XCTestCase {
             APIError.serverError("one"),
             APIError.serverError("two")
         )
-        XCTAssertNotEqual(APIError.limitReached, APIError.invalidResponse)
+        XCTAssertNotEqual(APIError.limitReached("a"), APIError.invalidResponse)
     }
     
     func testThemeColors() {
@@ -96,6 +93,8 @@ final class TextWingmanTests: XCTestCase {
         XCTAssertNotNil(Theme.brand)
         XCTAssertNotNil(Theme.cream)
         XCTAssertNotNil(Theme.sage)
+        XCTAssertNotNil(Theme.error)
+        XCTAssertNotNil(Theme.success)
     }
     
     func testThemeSpacing() {
@@ -111,5 +110,25 @@ final class TextWingmanTests: XCTestCase {
         XCTAssertEqual(Theme.Radius.md, 12)
         XCTAssertEqual(Theme.Radius.lg, 16)
         XCTAssertEqual(Theme.Radius.xl, 24)
+    }
+    
+    func testStoreManagerProductIDs() {
+        XCTAssertEqual(StoreManager.pass7ID, "app.textwingman.pass7")
+        XCTAssertEqual(StoreManager.proMonthlyID, "app.textwingman.pro.monthly")
+        XCTAssertEqual(StoreManager.proAnnualID, "app.textwingman.pro.annual")
+        XCTAssertEqual(StoreManager.allProductIDs.count, 3)
+    }
+    
+    func testAIConsentDefaultState() {
+        // Clear consent for test
+        UserDefaults.standard.removeObject(forKey: "ai_consent_accepted")
+        XCTAssertFalse(AIConsentModal.hasAcceptedConsent)
+        
+        // Set consent
+        UserDefaults.standard.set(true, forKey: "ai_consent_accepted")
+        XCTAssertTrue(AIConsentModal.hasAcceptedConsent)
+        
+        // Clean up
+        UserDefaults.standard.removeObject(forKey: "ai_consent_accepted")
     }
 }

@@ -27,7 +27,7 @@ function getSupabase() {
 }
 
 export type Tier = 'free' | 'pro' | 'elite';
-export type Source = 'stripe' | 'admin' | 'beta';
+export type Source = 'stripe' | 'admin' | 'beta' | 'apple';
 
 export interface Entitlement {
   user_id: string;

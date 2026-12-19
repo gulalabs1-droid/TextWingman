@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateReplies, generateRepliesWithAgent } from '@/lib/openai';
 import { createClient } from '@supabase/supabase-js';
-import { createClient as createServerClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser } from '@/lib/supabase/auth';
 import { getUserTier, ensureAdminAccess, hasPro } from '@/lib/entitlements';
 import { buildRequestAnalytics } from '@/lib/analytics-server';
 import { validateMessage, validateQuickReplies } from '@/lib/quick-reply';
@@ -39,10 +39,10 @@ export async function POST(request: NextRequest) {
     const requestIdentity = requestAnalytics.identity;
     const { ip, userAgent, fingerprint } = requestIdentity;
     
-    // Check if user is logged in
-    const serverSupabase = await createServerClient();
-    const { data: { user } } = await serverSupabase.auth.getUser();
-    const userId = user?.id || null;
+    // Check if user is logged in (supports Bearer token and cookie auth)
+    const auth = await getAuthenticatedUser(request);
+    const user = auth.user;
+    const userId = auth.userId;
     
     // Check Pro access via entitlements (covers admin, beta, and Stripe users)
     if (userId && user?.email) {
