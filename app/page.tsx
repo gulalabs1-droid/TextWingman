@@ -40,7 +40,7 @@ export default function HomePage() {
   return <div className={styles.home} id="top">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(faq => ({ '@type': 'Question', name: faq.question, acceptedAnswer: { '@type': 'Answer', text: faq.answer } })) }) }} />
-    <a className={styles.skip} href="#reply-composer">Skip to the reply tool</a>
+    <a className={styles.skip} href="#studio">Skip to the reply tool</a>
     <header className={styles.header}><div className={`${styles.wrap} ${styles.nav}`}>
       <Brand /><nav className={styles.navLinks} aria-label="Main navigation">{nav}</nav>
       <div className={styles.navActions}><HomeAccountLink className={styles.signIn} /><a className={`${styles.button} ${styles.buttonLime} ${styles.navButton}`} href="#studio">Try it free <ArrowUpRight size={15} /></a></div>
@@ -57,6 +57,20 @@ export default function HomePage() {
         <div id="studio" className={styles.studioFrame}><div className={styles.studio}><div className={styles.studioHead}><strong>THE REPLY STUDIO ✳</strong><span><i /> REAL AI, YOUR CALL</span></div><div id="reply-composer" className={styles.studioBody}><QuickReplyComposer embedded /></div></div></div>
       </div></section>
       <div className={styles.ticker}><div className={`${styles.wrap} ${styles.tickerRow}`}><span>NO MORE <b>OVERTHINKING</b></span><i>✳</i><span>YOUR VIBE. <b>YOUR WORDS.</b></span><i>✳</i><span>GET THE TEXT <b>RIGHT.</b></span><i>✳</i><span>YOUR TEXT. <b>ONE MOVE.</b></span></div></div>
+      <aside id="iphone" className={styles.wrap} aria-labelledby="iphone-title">
+        <div className={styles.iphone}>
+          <div>
+            <p className={styles.eyebrow}>Coming soon to iPhone</p>
+            <h2 id="iphone-title">Text Wingman in your pocket.</h2>
+            <p>Paste a text or add a screenshot. Get a reply that sounds like you.</p>
+            <a href="#studio">Try it on the web now <ArrowRight size={17} aria-hidden="true" /></a>
+          </div>
+          <div className={styles.phonePreview} aria-hidden="true">
+            <span>so is this a date?</span>
+            <span>I was hoping it was.</span>
+          </div>
+        </div>
+      </aside>
       <section className={styles.section} id="shows"><div className={styles.wrap}>
         <div className={styles.sectionTop}><div><p className={styles.eyebrow}>01 / THE CULTURE</p><h2 className={styles.sectionTitle}>IT&apos;S NOT JUST AN APP.<br />IT&apos;S <em>A WHOLE CONVERSATION.</em></h2></div><p className={styles.sectionDesc}>The funniest texts, the toughest calls, the replies everyone has an opinion on. Welcome to the group chat.</p></div>
         <div className={styles.shows}>
