@@ -53,6 +53,7 @@ const contextOptions = [
   { id: 'crush', label: 'Dating' },
   { id: 'friend', label: 'Friend' },
   { id: 'work', label: 'Work' },
+  { id: 'family', label: 'Family' },
 ] as const;
 type ReplyContext = typeof contextOptions[number]['id'];
 
@@ -143,7 +144,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       .then(data => {
         if (!active || !data || typeof data.message !== 'string' || textareaRef.current?.value) return;
         setMsg(data.message);
-        if (['crush', 'friend', 'work'].includes(data.context)) setContext(data.context as ReplyContext);
+        if (['crush', 'friend', 'work', 'family'].includes(data.context)) setContext(data.context as ReplyContext);
         track('culture_example_loaded', { case_id: caseId });
       }).catch(() => {});
     return () => { active = false; };
@@ -485,7 +486,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         <div ref={inputCardRef} className={`rounded-3xl bg-white/[0.04] border border-white/[0.08] p-4 sm:p-5 backdrop-blur-sm mb-5 ${embedded ? homeStyles.composerInput : ''}`}>
           <fieldset className="mb-3">
             <legend className="mb-2 text-sm font-semibold text-white/80">Who sent it?</legend>
-            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/[0.08] bg-black/30 p-1">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1.5 rounded-2xl border border-white/[0.08] bg-black/30 p-1">
               {contextOptions.map(option => (
                 <label key={option.id} className={`flex min-h-10 cursor-pointer items-center justify-center rounded-xl text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/60 ${context === option.id ? 'bg-brand/25 text-white' : 'text-white/55 hover:text-white/80'} ${embedded ? context === option.id ? homeStyles.composerChoiceActive : homeStyles.composerChoice : ''}`}>
                   <input type="radio" name={embedded ? 'home-context' : 'social-context'} value={option.id} checked={context === option.id} onChange={() => { setContext(option.id); track('context_selected', { source, context: option.id }); }} disabled={generating || uploading} className="sr-only" />
@@ -501,7 +502,11 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 type="button"
                 disabled={generating || uploading}
                 onClick={() => {
-                  const demo = context === 'work'
+                  const demo = context === 'family'
+                    ? { label: 'Family check-in', text: 'Did I do something wrong? You never call anymore.', replies: {
+                      shorter: 'No, Dad. Can I call now?', spicier: 'Still making those pancakes? I miss our Sundays.',
+                      softer: 'You didn’t do anything wrong. I’m sorry I’ve been quiet.' } }
+                    : context === 'work'
                     ? { label: 'Work deadline', text: 'Could you get this done by noon?', replies: {
                       shorter: 'I’ll check my schedule and get back to you.',
                       spicier: 'Which part do you need first?',
@@ -675,7 +680,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                   </div>
                   {freeResult && !isExample && !passDismissed && !showProOffer && (
                     <aside className="mt-2 rounded-xl border border-brand/30 bg-brand/10 px-3 pt-3 text-sm text-white">
-                      <p className="font-bold">Keep the conversation going</p>
+                      <p className="font-bold">Weekend Pass · 72 hours of Pro</p>
                       <div className="my-2 grid gap-2 text-xs text-white/80 sm:grid-cols-2">
                         {(['spicier', 'softer'] as const).map(tone => (
                           <span key={tone} className="flex items-center gap-2 rounded-lg border border-white/15 px-2 py-2">
@@ -685,7 +690,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                       </div>
                       <p className="mt-1 text-xs text-white/80">Get three options on new replies and unlimited coaching for 72 hours from payment. $3.99 once. No renewal.</p>
                       <div className="flex flex-wrap items-center justify-between gap-x-3">
-                        <Link className="inline-flex min-h-11 items-center font-bold text-brand-soft underline" href="/pricing?plan=weekend" onClick={() => track('upgrade_clicked', { source, from: copiedReply ? 'after_copy' : 'intro_preview', plan: 'weekend' })}>Get Weekend Pass · $3.99</Link>
+                        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#d0a7ff] px-4 font-bold text-[#200932] hover:bg-[#ebd6ff]" href="/pricing?plan=weekend" onClick={() => track('upgrade_clicked', { source, from: copiedReply ? 'after_copy' : 'intro_preview', plan: 'weekend' })}>Get Weekend Pass · $3.99</Link>
                         <button type="button" className="min-h-11 text-white/80" onClick={() => setPassDismissed(true)}>Not now</button>
                       </div>
                     </aside>
@@ -729,11 +734,11 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 <h3 className="text-sm font-bold text-white">They replied. Keep the streak going.</h3>
                 <p className="mt-1 text-xs leading-relaxed text-white/60">Pro gives unlimited replies and Deep Analysis for uploaded conversations.</p>
                 <Link
-                  href="/pricing"
+                  href="/pricing?plan=weekend"
                   onClick={() => track('upgrade_clicked', { source, from: 'outcome_win' })}
                   className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-brand-ink hover:bg-brand-soft"
                 >
-                  Compare plans from $3.99 <ArrowRight className="h-4 w-4" />
+                  Weekend Pass · $3.99 once · 72 hours <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             )}

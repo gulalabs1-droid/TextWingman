@@ -12,14 +12,14 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return <MarketingShell><main className={styles.main} id="page-content"><div className={`${styles.content} ${styles.narrow}`}>
     <header className={`${styles.hero} ${styles.legalHero}`}><p className={styles.eyebrow}>THE FINE PRINT / PRIVACY POLICY</p><h1 className={styles.title}>YOUR PRIVACY.<br /><em>YOUR CALL.</em></h1><p className={styles.intro}>How Text Wingman describes the information used to provide the service.</p></header>
-    <div className={styles.legalDoc}><p className={styles.legalDate}>Policy previously updated April 2026. Sign-in, contact and Court voting details updated November 2026.</p>
+    <div className={styles.legalDoc}><p className={styles.legalDate}>Updated December 20, 2026: one-time preview usage and iPhone early access.</p>
       <section><h2>What We Collect</h2><ul>
         <li><strong>Account info:</strong> Email address and, if you choose password sign-in, authentication information managed by our authentication provider.</li>
         <li><strong>Conversation content you paste or upload:</strong> Messages, screenshots, and OCR-extracted text are sent to OpenAI for processing. Saved threads and coach sessions are stored in our database so you can resume them later.</li>
         <li><strong>Generated content:</strong> AI replies, drafts, and strategy outputs are saved to your account history.</li>
-        <li><strong>Usage data:</strong> Daily limits, copy events, and feature interactions for product analytics and abuse prevention.</li>
+        <li><strong>Usage data:</strong> One-time preview usage, plan limits, copy events, and feature interactions for product analytics and abuse prevention.</li>
         <li><strong>Wingman Court votes:</strong> A random browser identifier is stored in a cookie for up to one year; a hashed version and your selected option are stored to record and update your vote. Clearing cookies or changing browsers can allow another vote.</li>
-        <li><strong>Emails you send us:</strong> If you request After Dark updates or email a Culture situation, we receive your email address and anything you include. Please remove identifying details and do not attach screenshots. We ask permission before sharing or adapting a real submission.</li>
+        <li><strong>Emails you send us:</strong> If you join the iPhone early access list, we store your email and signup source to contact you about iPhone availability. You can ask us to remove you at any time. If you request After Dark updates or email a Culture situation, we receive your email address and anything you include. Please remove identifying details and do not attach screenshots. We ask permission before sharing or adapting a real submission.</li>
         <li><strong>Billing info:</strong> Handled by Stripe — we never see your card number.</li>
         <li><strong>Anonymous analytics:</strong> Page views and performance metrics via Vercel Analytics (no third-party cookies).</li>
         <li><strong>Error logs:</strong> Crash reports via Sentry (text masked, media blocked) to fix bugs.</li>
