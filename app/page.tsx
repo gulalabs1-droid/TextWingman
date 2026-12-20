@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { IPhoneSignup, StoryFilms } from '@/components/HomeLaunch';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Camera, Check, MessageCircle, Send, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Camera, Check, MessageCircle, Send, ShieldCheck, UserRound } from 'lucide-react';
 import QuickReplyComposer from '@/components/QuickReplyComposer';
 import HomeCourt from '@/components/HomeCourt';
 import { HomeAccountLink } from '@/components/HomeAccountLink';
@@ -52,10 +52,18 @@ export default function HomePage() {
         <div className={styles.heroIntro}><div className={styles.tag}><span /> NOT SURE WHAT TO SAY?</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
           <p className={styles.heroCopy}>Stuck on what to say? Paste a text or screenshot. Get <strong>one free reply</strong> you can edit. No signup.</p>
-          <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><a className={`${styles.button} ${styles.buttonOutline}`} href="#shows">See the shows <ArrowDownRight size={17} /></a></div>
+          <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><Link className={`${styles.button} ${styles.passPill}`} href="/pricing?plan=weekend&source=hero">Weekend Pass · $3.99</Link></div>
           <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} one-time preview</span><span><Check size={15} /> 3 options with Pro</span><span><Check size={15} /> No signup to try</span></div>
         </div>
-        <div id="studio" className={styles.studioFrame}><div className={styles.studio}><div className={styles.studioHead}><strong>THE REPLY STUDIO ✳</strong><span><i /> REAL AI, YOUR CALL</span></div><div id="reply-composer" className={styles.studioBody}><QuickReplyComposer embedded /></div></div></div>
+        <div id="studio" className={styles.studioFrame}><div className={styles.studio}><div className={styles.studioHead}><strong>THE REPLY STUDIO ✳</strong><span><i /> REAL AI, YOUR CALL</span></div><div id="reply-composer" className={styles.studioBody}><QuickReplyComposer embedded /></div></div>
+          <aside className={styles.passStrip} aria-label="Weekend Pass">
+            <div>
+              <strong>Unlock unlimited replies for 72 hours.</strong>
+              <p>$3.99 once. Starts at payment, any day. No automatic renewal.</p>
+            </div>
+            <Link href="/pricing?plan=weekend&source=studio">Get Weekend Pass <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          </aside>
+        </div>
       </div></section>
       <div className={styles.ticker}><div className={`${styles.wrap} ${styles.tickerRow}`}><span>NO MORE <b>OVERTHINKING</b></span><i>✳</i><span>YOUR VIBE. <b>YOUR WORDS.</b></span><i>✳</i><span>GET THE TEXT <b>RIGHT.</b></span><i>✳</i><span>YOUR TEXT. <b>ONE MOVE.</b></span></div></div>
       <aside id="iphone" className={styles.wrap} aria-labelledby="iphone-title">
