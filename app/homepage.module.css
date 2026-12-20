@@ -58,7 +58,7 @@
   .heroCopy { font-size:15px; line-height:1.55; }
   /* The studio sits directly below, so buttons that only scroll to it and a
      trust row the composer repeats would just push it off the first screen. */
-  .heroActions,.trust { display:none; }
+  .trust { display:none; }
   .studioFrame,.studioBody,.section,.poll { scroll-margin-top:calc(72px + env(safe-area-inset-top)); }
   .studioHead { padding:13px 17px; }
   .studioHead span { font-size:11px; }
@@ -99,6 +99,46 @@
   .footer nav a { display:inline-flex; align-items:center; min-height:44px; }
   .footer small,.accessNote { font-size:12px; }
   .accessNote { padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+}
+
+.heroActions .passPill {
+  background:linear-gradient(120deg,#7132bc,#57228e);
+  color:white;
+  border:1px solid #c999ff;
+  box-shadow:0 4px 22px #922ef433;
+}
+.heroActions .passPill:hover { background:#7437ba; }
+.passStrip {
+  position:relative;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:14px;
+  padding:18px;
+  border:1px solid #9468bc;
+  border-radius:20px;
+  background:linear-gradient(115deg,#35204f,#21142e);
+}
+.passStrip div { flex:1 1 230px; }
+.passStrip strong { font-size:16px; line-height:1.3; }
+.passStrip p { margin:5px 0 0; font-size:13px; line-height:1.45; color:#e0d5ef; }
+.passStrip a {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:46px; padding:12px 15px; border-radius:14px;
+  font-size:14px; font-weight:800; background:#d9b5ff; color:#200932;
+}
+.passStrip a:hover { background:#eddaff; }
+@media(max-width:700px) {
+  .heroActions { display:flex; margin-top:14px; gap:8px; }
+  .heroActions .button { min-height:44px; font-size:13px; padding:10px 12px; gap:4px; }
+  .heroActions .passPill { flex-grow:1; }
+  .passStrip a { width:100%; }
+}
+@media(max-width:360px) {
+  .heroActions .button { padding-inline:8px; font-size:12px; }
+  .heroActions svg { display:none; }
 }
 @media(max-width:420px) { .nav { gap:8px; }.brand small { display:none; }.navButton { padding:10px 12px; } }
 @media(max-width:360px) { .nav { gap:6px; }.brand { gap:8px; font-size:16px; }.navButton { gap:4px; padding:10px 9px; font-size:11px; }.mobileNav summary { padding:10px 2px; font-size:12px; } }

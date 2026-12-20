@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Crown, Check, ArrowLeft, ArrowUpRight, CheckCircle2, Sparkles, Target, Shield, Send } from 'lucide-react'
+import { Check, ArrowLeft, ArrowUpRight, CheckCircle2, Sparkles, Target, Shield, Send } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { createClient } from '@/lib/supabase/client'
 import { ANNUAL_SAVINGS_DISPLAY, ANNUAL_SAVINGS_PERCENT, ANNUAL_MONTHLY_EQUIVALENT_DISPLAY, PLAN_PRICES } from '@/lib/pricing'
@@ -208,18 +208,9 @@ export default function PricingPage() {
               </div>
             </div>
           ) : (
-            <div className="text-center mb-12">
-              <div className="inline-flex items-center gap-2 bg-[#d0a7ff]/10 px-4 py-2 rounded-full mb-6 border border-[#d0a7ff]/20">
-                <Crown className="h-4 w-4 text-[#d0a7ff]" />
-                <span className="text-[#d0a7ff] font-bold text-sm">PLANS FOR YOUR NEXT MOVE</span>
-              </div>
-              <h1 className="text-4xl md:text-5xl font-black text-white mb-4">
-                Say less. <span className="text-[#d0a7ff]">Text better.</span>
-              </h1>
-              <p className="text-lg text-white/50">
-                Get reply ideas, follow-up suggestions, and a coach to help you think through your next move.
-              </p>
-              <p className="mt-3 text-sm text-white/55">The free plan includes {FREE_REPLY_LIMIT} one-time preview: one reply or one Coach message.</p>
+            <div className="text-center mb-6">
+              <h1 className="text-3xl sm:text-5xl font-black text-white">Choose your <span className="text-[#d0a7ff]">plan.</span></h1>
+              <p className="mt-3 text-sm text-white/75">The free plan includes {FREE_REPLY_LIMIT} one-time preview: one reply or one Coach message.</p>
             </div>
           )}
 
@@ -233,15 +224,16 @@ export default function PricingPage() {
           {/* Pricing Cards */}
           {!isPro && (
           <><h2 className="sr-only">Choose a plan</h2>
-          <section className="mx-auto mb-8 flex w-full max-w-5xl flex-col gap-5 rounded-3xl border border-[#d0a7ff]/50 bg-[#20152f] p-6 sm:flex-row sm:items-center sm:justify-between">
+          <section className="mx-auto mb-8 flex w-full max-w-5xl flex-col gap-5 rounded-3xl border-2 border-[#c99aff] bg-gradient-to-br from-[#412463] to-[#20152f] p-5 sm:p-8 md:flex-row md:items-center md:justify-between">
             <div>
               {selectedPlan === 'weekend' && <p className="mb-1 text-xs font-bold tracking-widest text-[#d0a7ff]">SELECTED PLAN</p>}
-              <h3 className="text-2xl font-black text-white">Weekend Pass <span className="text-[#d0a7ff]">$3.99 once</span></h3>
-              <p className="mt-2 text-sm text-white/80">72 hours of Pro starting at payment, any day of the week. No subscription. No renewal.</p>
+              <h3 className="text-2xl font-black text-white">Weekend Pass</h3>
+              <p className="my-3 text-lg font-bold text-white"><span className="text-5xl font-black tracking-tight text-[#e1bfff]">$3.99</span> once</p>
+              <p className="mt-2 text-sm text-white/80">Unlimited replies and Coach for 72 hours from payment. Start any day. No subscription. No automatic renewal.</p>
             </div>
             {returning ? <p role="status">Pass not confirmed. Refresh or sign in with the account used at checkout before paying again.</p> :
               <button disabled={!!loading} onClick={() => handleCheckout('weekend')} className="shrink-0 rounded-xl bg-[#d0a7ff] px-6 py-4 text-sm font-black text-[#200932] hover:bg-[#ebd6ff] disabled:opacity-60">
-                {loading === 'weekend' ? 'Opening checkout...' : user ? 'Get 72 hours for $3.99' : 'Sign up for the pass'}
+                {loading === 'weekend' ? 'Opening checkout...' : user ? 'Get Weekend Pass · $3.99' : 'Get Weekend Pass'}
               </button>}
           </section>
           <div className="grid md:grid-cols-3 gap-5 w-full max-w-5xl mx-auto">
