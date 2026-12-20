@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { IPhoneSignup, StoryFilms } from '@/components/HomeLaunch';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Camera, Check, MessageCircle, Send, ShieldCheck, UserRound } from 'lucide-react';
 import QuickReplyComposer from '@/components/QuickReplyComposer';
 import HomeCourt from '@/components/HomeCourt';
@@ -63,6 +64,7 @@ export default function HomePage() {
             <p className={styles.eyebrow}>Coming soon to iPhone</p>
             <h2 id="iphone-title">Text Wingman in your pocket.</h2>
             <p>Paste a text or add a screenshot. Get a reply that sounds like you.</p>
+            <IPhoneSignup />
             <a href="#studio">Try it on the web now <ArrowRight size={17} aria-hidden="true" /></a>
           </div>
           <div className={styles.phonePreview} aria-hidden="true">
@@ -72,13 +74,18 @@ export default function HomePage() {
         </div>
       </aside>
       <section className={styles.section} id="shows"><div className={styles.wrap}>
-        <div className={styles.sectionTop}><div><p className={styles.eyebrow}>01 / THE CULTURE</p><h2 className={styles.sectionTitle}>IT&apos;S NOT JUST AN APP.<br />IT&apos;S <em>A WHOLE CONVERSATION.</em></h2></div><p className={styles.sectionDesc}>The funniest texts, the toughest calls, the replies everyone has an opinion on. Welcome to the group chat.</p></div>
-        <div className={styles.shows}>
-          <article className={`${styles.show} ${styles.court}`}><div className={styles.showTop}><span>COMMUNITY VOTE</span><b>01</b></div><div className={`${styles.showArt} ${styles.abc}`} aria-hidden="true">A<span>/</span>B</div><h3>Wingman Court.</h3><p>Was that text a W or an L? You pick the winning reply.</p><Link className={styles.showLink} href="/court" aria-label="Explore Wingman Court cases"><ArrowDownRight /></Link></article>
-          <article className={`${styles.show} ${styles.after}`}><div className={styles.showTop}><span>SHOW CONCEPT</span><b>02</b></div><div className={styles.showArt}><div className={styles.signal} aria-hidden="true">◉</div></div><h3>Wingman After Dark.</h3><p>Fictional dilemmas. An AI host. A show concept for the group chat.</p><Link className={styles.showLink} href="/after-dark" aria-label="Explore Wingman After Dark"><ArrowDownRight /></Link></article>
-          <article className={`${styles.show} ${styles.dont}`}><div className={styles.showTop}><span>WRITTEN SERIES</span><b>03</b></div><div className={`${styles.showArt} ${styles.dontArt}`} aria-hidden="true">DON&apos;T<br />SEND<br />THAT.</div><h3>Don&apos;t Send That.</h3><p>Sometimes deleting the paragraph is the best decision you&apos;ll make.</p><Link className={styles.showLink} href="/dont-send-that" aria-label="Explore Don't Send That"><ArrowDownRight /></Link></article>
-        </div>
-        <HomeCourt />
+        <div className={styles.sectionTop}><div><p className={styles.eyebrow}>01 / SHORT FILMS</p><h2 className={styles.sectionTitle}>THE TEXT <em>BEFORE.</em></h2></div><p className={styles.sectionDesc}>Three AI dramatizations about finding the words. All under 30 seconds.</p></div>
+        <StoryFilms />
+        <div className="my-6 text-center"><a href="#studio" className={`${styles.button} ${styles.buttonLime}`}>Try your own text <ArrowUpRight size={17} /></a></div>
+        <details className="border-t border-white/20">
+          <summary className="cursor-pointer py-5 font-bold">COMMUNITY VOTE / Wingman Court and more shows</summary>
+          <nav aria-label="More shows" className="flex flex-wrap gap-6 underline">
+            <Link href="/court">Wingman Court</Link>
+            <Link href="/after-dark">After Dark (concept)</Link>
+            <Link href="/dont-send-that">Don’t Send That</Link>
+          </nav>
+          <HomeCourt />
+        </details>
       </div></section>
       <section className={`${styles.section} ${styles.how}`} id="how"><div className={styles.wrap}>
         <div className={styles.sectionTop}><div><p className={styles.eyebrow}>02 / HOW IT WORKS</p><h2 className={styles.sectionTitle}>THREE STEPS.<br />BACK TO <em>BEING YOU.</em></h2></div><p className={styles.sectionDesc}>No essays, no complicated prompts, no cheesy lines. Just a starting point when you need one.</p></div>
