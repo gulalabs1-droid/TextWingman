@@ -34,9 +34,9 @@ export function IPhoneSignup() {
 }
 
 const films = [
+  ['Thursday', 'Thursday at Seven', 'His match asks if he’s ever going to ask her out.'],
+  ['Cool', 'Playing It Cool', 'She thinks he’s not interested. He’s scared to say how much he is.'],
   ['Scarf', 'Yellow Scarf', 'A first date almost ends at the door.'],
-  ['Forks', 'Two Forks', 'He missed her graduation. What now?'],
-  ['Dad', 'Some Texts Deserve a Call', 'Dad wants to know why he never calls.'],
 ];
 
 export function StoryFilms() {
