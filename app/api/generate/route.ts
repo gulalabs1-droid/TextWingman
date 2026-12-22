@@ -4,7 +4,10 @@ import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getUserTier, ensureAdminAccess, hasPro } from '@/lib/entitlements';
 import { buildRequestAnalytics } from '@/lib/analytics-server';
-import { validateMessage, validateQuickReplies } from '@/lib/quick-reply';
+import { validateMessage } from '@/lib/quick-reply';
+import { goalFor, goals, opening, rankedReplies } from '@/lib/preview-choice';
+import { seal, lifetime, previewCookie } from '@/lib/preview-envelope';
+import { randomUUID } from 'node:crypto';
 import { rateLimit, tooManyRequests } from '@/lib/api-guards';
 import { reserveIntro, releaseIntro, exhausted } from '@/lib/intro-use';
 
@@ -23,7 +26,9 @@ export async function POST(request: NextRequest) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
       return NextResponse.json({ error: 'Enter a message to get started.' }, { status: 400 });
     }
-    const { context, customContext, userIntent, analytics } = input;
+    const { context, customContext, analytics } = input;
+    const goal = goalFor(input.goal);
+    const userIntent = goal ? goals[goal] : input.userIntent;
     const { message, error: validationError } = validateMessage(input.message);
     if (validationError) {
       return NextResponse.json(
@@ -52,7 +57,7 @@ export async function POST(request: NextRequest) {
       if (hasPro(entitlement.tier)) {
         // Pro/Elite user - generate without limits
         const replies = process.env.TEXT_WINGMAN_AGENT_ID
-          ? await generateRepliesWithAgent(message, context)
+          ? await generateRepliesWithAgent(message, context, userIntent)
           : await generateReplies(message, context, customContext, userIntent);
         
         // Save to reply history + log usage for analytics
@@ -97,16 +102,20 @@ export async function POST(request: NextRequest) {
 
     const limit = rateLimit(`intro-reply:${userId || ip}`, 10, 60_000);
     if (!limit.ok) return tooManyRequests(limit.retryAfter);
-    const pendingMetadata = requestAnalytics.metadata;
+    // Randomize only on the server; both arms consume the same single intro claim.
+    const previewCount = process.env.TW_PREVIEW_EXPERIMENT === 'on' && Math.random() < 0.5 ? 2 : 1;
+    const pendingMetadata = { ...requestAnalytics.metadata, preview_count: previewCount };
     const id = await reserveIntro(supabase, request, userId, pendingMetadata);
     if (!id) return NextResponse.json(exhausted, { status: 429 });
     const usageLog = { id };
+    let drafts;
     let replies;
     try {
       const options = process.env.TEXT_WINGMAN_AGENT_ID
-        ? await generateRepliesWithAgent(message, context)
+        ? await generateRepliesWithAgent(message, context, userIntent)
         : await generateReplies(message, context, customContext, userIntent);
-      replies = validateQuickReplies(options).slice(0, 1);
+      drafts = rankedReplies(options,message,context,goal);
+      replies = drafts.slice(0,previewCount);
     } catch (error) {
       await releaseIntro(supabase, request, userId);
       throw error;
@@ -141,7 +150,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ replies, isPro: false });
+    const idToken = randomUUID();
+    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+    const cookie = seal({id:idToken,owner:userId,drafts,count:previewCount,until:Date.now()+lifetime*1000}, secret);
+    const locked = drafts.slice(previewCount).map(({tone,text})=>({tone,opening:opening(text)}));
+    const response = NextResponse.json({ replies, locked, isPro:false, previewId:cookie ? idToken : null });
+    if (cookie) response.cookies.set(previewCookie,cookie,{httpOnly:true,secure:true,sameSite:'lax',path:'/api/pass',maxAge:lifetime});
+    else response.cookies.set(previewCookie,'',{path:'/api/pass',maxAge:0});
+    return response;
   } catch (error) {
     console.error('Error in generate API:', error);
     return NextResponse.json(

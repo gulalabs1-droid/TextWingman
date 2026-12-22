@@ -14,7 +14,7 @@ const faqs = [
   { question: 'Can I try it without signing up?', answer: `Yes. Paste a message and get one editable reply without an account or card. This one-time preview is shared with Coach and does not reset. Saving your conversation is free.` },
   { question: 'Does it send messages or connect to my inbox?', answer: 'No. Text Wingman only sees the text or screenshot you choose to share. You copy, edit and send the reply yourself. Remove names, phone numbers and anything private first.' },
   { question: 'Will it know what the other person means?', answer: 'It can suggest possibilities from the context you provide, not read minds. Replies are drafts, not guarantees of a response or a date.' },
-  { question: 'How is this different from a general chatbot?', answer: 'Text Wingman puts the conversation, three Pro reply options, editing and saved threads in one focused texting workspace.' },
+  { question: 'Why use Text Wingman instead of ChatGPT?', answer: 'Start with the text, not a prompt. Pick who you’re talking to, edit the draft in your own words, and copy it. Pro gives you three angles to compare, and saved threads let you pick up where you left off.' },
   { question: 'What happens when I create an account?', answer: 'A free account lets you keep the conversation and return when they answer. More generations require a pass or subscription.' },
   { question: 'What does Pro cost?', answer: `A Weekend Pass is $3.99 once for 72 hours from payment, with no renewal. Pro Monthly is ${PLAN_PRICES.monthly.displayAmount} per month. Pro Annual is ${PLAN_PRICES.annual.displayAmount} billed yearly. Review your selected plan before confirming in checkout.` },
 ];
@@ -51,7 +51,7 @@ export default function HomePage() {
       <section className={styles.hero}><div className={`${styles.wrap} ${styles.heroGrid}`}>
         <div className={styles.heroIntro}><div className={styles.tag}><span /> NOT SURE WHAT TO SAY?</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
-          <p className={styles.heroCopy}>Stuck on what to say? Paste a text or screenshot. Get <strong>one free reply</strong> you can edit. No signup.</p>
+          <p className={styles.heroCopy}>Stuck on what to say? Paste a text or screenshot. Get <strong>a free preview</strong> you can edit. No signup.</p>
           <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><Link className={`${styles.button} ${styles.passPill}`} href="/pricing?plan=weekend&source=hero">Weekend Pass · $3.99</Link></div>
           <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} one-time preview</span><span><Check size={15} /> 3 options with Pro</span><span><Check size={15} /> No signup to try</span></div>
         </div>
@@ -66,6 +66,17 @@ export default function HomePage() {
         </div>
       </div></section>
       <div className={styles.ticker}><div className={`${styles.wrap} ${styles.tickerRow}`}><span>NO MORE <b>OVERTHINKING</b></span><i>✳</i><span>YOUR VIBE. <b>YOUR WORDS.</b></span><i>✳</i><span>GET THE TEXT <b>RIGHT.</b></span><i>✳</i><span>YOUR TEXT. <b>ONE MOVE.</b></span></div></div>
+      <section className={styles.wrap} aria-label="Example rewrite">
+        <div className="my-8 rounded-3xl border border-white/15 bg-white/5 p-6">
+          <p className={styles.eyebrow}>EXAMPLE / AFTER A FIRST DATE</p>
+          <h2 className="my-4 text-2xl font-bold">“I probably blew it tonight.”</h2>
+          <p className="text-white/70">First draft: “Nah, you’re good.”</p>
+          <p className="mt-2 text-xl font-bold text-[#d0a7ff]">“I was hoping for a second date actually.”</p>
+          <p className="my-3 text-white/80">If you want to see them again, say that. It answers the question they’re afraid to ask.</p>
+          <a className="inline-flex min-h-11 items-center font-bold underline underline-offset-4" href="#studio">Try your own text</a>
+        </div>
+      </section>
+      <details className={styles.wrap}><summary className="cursor-pointer py-4 font-bold">Coming to iPhone · Join the waitlist</summary>
       <aside id="iphone" className={styles.wrap} aria-labelledby="iphone-title">
         <div className={styles.iphone}>
           <div>
@@ -81,6 +92,7 @@ export default function HomePage() {
           </div>
         </div>
       </aside>
+      </details>
       <section className={styles.section} id="shows"><div className={styles.wrap}>
         <div className={styles.sectionTop}><div><p className={styles.eyebrow}>01 / SHORT FILMS</p><h2 className={styles.sectionTitle}>THE TEXT <em>BEFORE.</em></h2></div><p className={styles.sectionDesc}>Three AI dramatizations about finding the words. All under 30 seconds.</p></div>
         <StoryFilms />

@@ -9,7 +9,21 @@ import { ANNUAL_SAVINGS_DISPLAY, ANNUAL_SAVINGS_PERCENT, ANNUAL_MONTHLY_EQUIVALE
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits'
 import { captureAttribution, track } from '@/lib/analytics'
 
+const guestEnabled = process.env.NEXT_PUBLIC_GUEST_PASS === 'on'
+const claimLogin = '/login?mode=signup&plan=weekend&redirect=%2Fpricing%3Fpass%3Dclaim'
+
 export default function PricingPage() {
+  const [claiming, setClaiming] = useState(false)
+  const [originals,setOriginals] = useState<string[]>([])
+  const [restoreError,setRestoreError] = useState(false)
+  async function restoreReplies() {
+    try {
+      const res = await fetch('/api/pass/replies',{method:'POST'})
+      if (!res.ok) throw new Error()
+      setOriginals((await res.json()).replies.map((r:{text:string})=>r.text))
+      setRestoreError(false)
+    } catch { setRestoreError(true) }
+  }
   const [loading, setLoading] = useState<string | null>(null)
   const [user, setUser] = useState<{ email: string; id: string } | null>(null)
   const [isPro, setIsPro] = useState(false)
@@ -25,7 +39,9 @@ export default function PricingPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    setReturning(params.get('pass') === 'return')
+    const claim = params.get('pass') === 'claim'
+    setClaiming(claim)
+    setReturning(claim || params.get('pass') === 'return')
     setReturningForTrial(params.get('trial') === '1' && params.get('plan') === 'monthly')
     const requestedPlan = params.get('plan')
     setSelectedPlan(requestedPlan === 'monthly' || requestedPlan === 'annual' || requestedPlan === 'weekend' ? requestedPlan : null)
@@ -41,7 +57,13 @@ export default function PricingPage() {
       setUser(user ? { email: user.email || '', id: user.id } : null)
       
       if (user) {
-        const res = await fetch('/api/usage')
+        if (claim) {
+          const claimRes = await fetch('/api/pass/claim', { method: 'POST' })
+          if (claimRes.ok) {
+            try { localStorage.removeItem('tw-pass-attempt') } catch {}
+          }
+        }
+        const res = await fetch('/api/usage', {cache:'no-store'})
         if (!res.ok) throw new Error('Could not verify plan access')
         const data = await res.json()
         if (typeof data.isPro !== 'boolean') throw new Error('Invalid plan response')
@@ -70,7 +92,8 @@ export default function PricingPage() {
   const handleCheckout = async (plan: 'monthly' | 'weekly' | 'annual' | 'weekend') => {
     const attribution = captureAttribution()
     const source = typeof attribution.utm_source === 'string' ? attribution.utm_source : 'direct'
-    if (!user) {
+    const guest = guestEnabled && plan === 'weekend' && !user
+    if (!user && !guest) {
       track('signup_cta_clicked', { from: 'pricing', plan, source })
       const pricingParams = new URLSearchParams()
       pricingParams.set('plan', plan)
@@ -87,13 +110,20 @@ export default function PricingPage() {
     setLoading(plan)
     track('checkout_started', { plan, trial: false, from: 'pricing', source })
     try {
+      let attempt
+      if (guest) {
+        const key = 'tw-pass-attempt'
+        attempt = localStorage.getItem(key) || crypto.randomUUID()
+        localStorage.setItem(key, attempt)
+      }
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan, analytics: { attribution } }),
+        body: JSON.stringify({ plan, attempt, analytics: { attribution } }),
       })
 
       const data = await res.json()
+      if (guest && data.expired) localStorage.removeItem('tw-pass-attempt')
       if (data.url) {
         track('checkout_viewed', { plan, trial: false, source })
         window.location.href = data.url
@@ -200,6 +230,11 @@ export default function PricingPage() {
                 <p className="text-white/30 text-xs mb-4">
                   Plan: <span className="text-[#d0a7ff] font-bold capitalize">{passEnd ? 'Weekend Pass' : planType || 'Pro'}</span>
                 </p>
+                {(passEnd || returning) && <section className="mx-auto mb-6 max-w-lg">
+                  {!originals.length && <button type="button" className="min-h-12 rounded-xl bg-[#d0a7ff] px-4 font-bold text-black" onClick={restoreReplies}>Open my three original replies</button>}
+                  {restoreError && <p role="status">Couldn’t find the preview. Open pricing in your original browser within 24 hours, or paste your text again in Coach.</p>}
+                  {originals.map((text,index)=><div key={index} className="mt-2 rounded-xl bg-white/10 p-4 text-left"><p className="select-all whitespace-pre-wrap break-words">{text}</p></div>)}
+                </section>}
                 {passEnd && <p className="mb-4 text-sm text-white/80">Pro until {passEnd} (local time). No renewal. Then you return to Free.</p>}
                 <Link href="/app" className="block w-full py-3.5 bg-[#d0a7ff] text-[#200932] font-black text-sm rounded-xl hover:bg-[#ebd6ff] transition-colors text-center">
                   Open Coach →
@@ -230,8 +265,19 @@ export default function PricingPage() {
               <h3 className="text-2xl font-black text-white">Weekend Pass</h3>
               <p className="my-3 text-lg font-bold text-white"><span className="text-5xl font-black tracking-tight text-[#e1bfff]">$3.99</span> once</p>
               <p className="mt-2 text-sm text-white/80">Unlimited replies and Coach for 72 hours from payment. Start any day. No subscription. No automatic renewal.</p>
+              {guestEnabled && !user && !claiming && <p className="mt-2 text-sm">Pay first, then verify your checkout email. Apple Pay or Google Pay on eligible devices, or pay by card.</p>}
+              {!claiming && <Link className="mt-3 inline-block underline" href={user ? '/pricing?pass=claim' : claimLogin}>Already paid? Restore access</Link>}
             </div>
-            {returning ? <p role="status">Pass not confirmed. Refresh or sign in with the account used at checkout before paying again.</p> :
+            {claiming ? <div role="status" className="max-w-sm space-y-3">
+              {user ? <>
+                <p>No active pass found for this account yet. Check the payment email and retry. Don’t pay again.</p>
+                <button className="underline" onClick={() => window.location.reload()}>Check again</button>
+                <a className="ml-4 underline" href="mailto:labsgula@gmail.com">Get help</a>
+              </> : <>
+                <p>Already paid? Verify the email you used at checkout to activate your pass. No second payment.</p>
+                <Link className="inline-block rounded-xl bg-[#d0a7ff] p-4 font-bold text-[#200932]" href={claimLogin}>Verify email and access Pro</Link>
+              </>}
+            </div> : returning ? <p role="status">Pass not confirmed. Refresh or sign in with the account used at checkout before paying again.</p> :
               <button disabled={!!loading} onClick={() => handleCheckout('weekend')} className="shrink-0 rounded-xl bg-[#d0a7ff] px-6 py-4 text-sm font-black text-[#200932] hover:bg-[#ebd6ff] disabled:opacity-60">
                 {loading === 'weekend' ? 'Opening checkout...' : user ? 'Get Weekend Pass · $3.99' : 'Get Weekend Pass'}
               </button>}
