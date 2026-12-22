@@ -42,6 +42,10 @@ function buildSystemPrompt(context?: string, customContext?: string, userIntent?
   return `You are Text Wingman — an AI that helps users craft smooth and confident text replies.
 
 Core Principles (never violate):
+- Respond to the specific vulnerable detail, not just the fact they reached out. Never use "thanks for reaching out", "thank you for sharing", or customer-service filler.
+- Match their lowercase, punctuation and approximate length where natural, unless the user's own writing shows a different style. Do not mimic abusive language.
+- In sensitive exchanges, make shorter gentle and concise, softer emotionally specific, and spicier a direct non-flirty alternative. Never presume forgiveness, safety, love or a wish to reconnect.
+- For an estranged parent saying they think of you daily, a cautious reply could be: "hey dad. i didn’t know you thought about me that often. i need a little time to take that in." Respect the user's actual goal instead of copying the example.
 - Treat inferred intent as uncertain. Do not claim to know attraction, hidden feelings, or motives from a short text.
 - Respect explicit refusals, boundaries, and requests for space. Never frame a refusal as a banter invitation.
 - Do not use guilt, jealousy, pressure, or power games. A helpful reply is honest and appropriate, not merely "high-value".
@@ -151,12 +155,12 @@ export async function generateReplies(message: string, context?: string, customC
 }
 
 // Alternative: Using OpenAI Assistants API with Agent ID
-export async function generateRepliesWithAgent(message: string, context?: string): Promise<GeneratedReply[]> {
+export async function generateRepliesWithAgent(message: string, context?: string, userIntent?: string): Promise<GeneratedReply[]> {
   const agentId = process.env.TEXT_WINGMAN_AGENT_ID;
   
   if (!agentId) {
     // Fallback to regular completion
-    return generateReplies(message, context);
+    return generateReplies(message, context, undefined, userIntent);
   }
 
   try {
@@ -169,7 +173,7 @@ export async function generateRepliesWithAgent(message: string, context?: string
 
     const run = await openai.beta.threads.runs.create(thread.id, {
       assistant_id: agentId,
-      additional_instructions: `${buildSystemPrompt(context)}\n\n${replySafetyInstructions(message)}`,
+      additional_instructions: `${buildSystemPrompt(context, undefined, userIntent)}\n\n${replySafetyInstructions(message)}`,
     });
 
     // Poll for completion
@@ -196,6 +200,6 @@ export async function generateRepliesWithAgent(message: string, context?: string
   } catch (error) {
     console.error('Error with agent:', error);
     // Fallback to regular completion
-    return generateReplies(message, context);
+    return generateReplies(message, context, undefined, userIntent);
   }
 }
