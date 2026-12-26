@@ -29,20 +29,6 @@ function PlanCards({ pass7Available }: { pass7Available: boolean }) {
         </section>
       )}
       
-      {/* Weekend Pass */}
-      <section className="mx-auto mb-8 flex w-full max-w-5xl flex-col gap-5 rounded-3xl border border-[#524761] bg-[#20152f] p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-xl font-black text-white">Weekend Pass <span className="text-[#d0a7ff]">$3.99 once</span></h3>
-          <p className="mt-2 text-sm text-white/80">72 hours of Pro starting at payment. No renewal.</p>
-        </div>
-        <Link
-          href="/pricing?plan=weekend&start=1"
-          className="shrink-0 rounded-xl border border-[#927aa9] bg-[#2e2739] px-6 py-4 text-center text-sm font-black text-white hover:border-[#d0a7ff]"
-        >
-          Get 72 hours for $3.99
-        </Link>
-      </section>
-      
       <div className="grid md:grid-cols-3 gap-5 w-full max-w-5xl mx-auto">
         {/* Monthly Plan — lower-commitment first choice */}
         <div className="relative flex flex-col bg-[#2e2739] border border-[#b78ae0] rounded-3xl p-7">
@@ -145,14 +131,14 @@ function ComparisonTable({ pass7Available }: { pass7Available: boolean }) {
           <caption className="sr-only">Compare the Free and Pro plans</caption>
           <thead><tr className="border-b border-white/10 text-xs uppercase tracking-wider text-white/50"><th scope="col" className="w-1/2 py-3 pr-4">Feature</th><th scope="col" className="w-1/4 px-2 py-3">Free</th><th scope="col" className="w-1/4 pl-2 py-3">Pro</th></tr></thead>
           <tbody>
-            <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Current public price</th><td className="px-3 py-4">$0</td><td className="pl-3 py-4">{pass7Available && <>{PLAN_PRICES.pass7.displayAmount} for 7 days, </>}$3.99 for 72 hours, {PLAN_PRICES.monthly.displayAmount}/mo ({FIRST_MONTH_PRICE_DISPLAY} first month with code {FIRST_MONTH_PROMO_CODE}), or {PLAN_PRICES.annual.displayAmount}/yr</td></tr>
-            <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply and coach uses</th><td className="px-3 py-4">{FREE_REPLY_LIMIT} per day</td><td className="pl-3 py-4">Unlimited</td></tr>
-            <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Reply options per generation</th><td className="px-3 py-4">1</td><td className="pl-3 py-4">3</td></tr>
+            <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Current public price</th><td className="px-3 py-4">$0</td><td className="pl-3 py-4">{pass7Available && <>{PLAN_PRICES.pass7.displayAmount} for 7 days, </>}{PLAN_PRICES.monthly.displayAmount}/mo ({FIRST_MONTH_PRICE_DISPLAY} first month with code {FIRST_MONTH_PROMO_CODE}), or {PLAN_PRICES.annual.displayAmount}/yr</td></tr>
+            <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Free tries</th><td className="px-3 py-4">{FREE_REPLY_LIMIT} per day</td><td className="pl-3 py-4">Unlimited</td></tr>
+            <tr className="border-b border-white/[0.06]"><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Unlocked reply options</th><td className="px-3 py-4">1 (top pick)</td><td className="pl-3 py-4">All 3</td></tr>
             <tr><th scope="row" className="py-4 pr-4 font-semibold text-white/85">Save conversations</th><td className="px-3 py-4">With a free account</td><td className="pl-3 py-4">Included</td></tr>
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-white/55">Your free uses reset every 24 hours. The Weekend Pass ends automatically. Monthly and annual subscriptions renew automatically until cancelled.</p>
+      <p className="mt-4 text-xs leading-relaxed text-white/55">Your free tries reset every 24 hours. The 7-day pass ends automatically. Monthly and annual subscriptions renew automatically until cancelled.</p>
     </section>
   );
 }

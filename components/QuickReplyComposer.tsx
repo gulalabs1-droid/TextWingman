@@ -28,6 +28,16 @@ import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
 import { LimitUpgradeCard } from '@/components/LimitUpgradeCard';
 import homeStyles from '@/app/homepage.module.css';
 
+function formatTimeUntil(date: Date | null): string {
+  if (!date) return 'soon';
+  const ms = date.getTime() - Date.now();
+  if (ms <= 0) return 'soon';
+  const hours = Math.floor(ms / (1000 * 60 * 60));
+  const minutes = Math.ceil((ms % (1000 * 60 * 60)) / (1000 * 60));
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
 // Pre-written so examples are instant and never use a visitor's free generations.
 type ExampleReply = {
   label: string;
@@ -122,6 +132,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
   }
   const [passDismissed, setPassDismissed] = useState(false);
   const [nextFreeAt, setNextFreeAt] = useState<Date | null>(null);
+  const [remainingTries, setRemainingTries] = useState<number | null>(null);
   const copiedTexts = useRef<Record<string, string>>({});
   const generationInFlight = useRef(false);
   const resultsRef = useRef<HTMLElement>(null);
@@ -261,11 +272,14 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       setPreviewId(data.previewId || '');
       setRetryError(false);
       setLocked(data.isPro === false ? data.locked ?? [] : []);
-      // Show limit card if user has hit their free limit (remaining = 0)
-      if (data.isPro === false && data.usage?.remaining === 0) {
-        setLimitReached(true);
+      // Update remaining tries and show limit card if user has hit their free limit (remaining = 0)
+      if (data.isPro === false && data.usage) {
+        setRemainingTries(data.usage.remaining);
         if (data.usage.nextFreeAt) setNextFreeAt(new Date(data.usage.nextFreeAt));
-        track('free_limit_reached', { source, from: 'at_limit_result' });
+        if (data.usage.remaining === 0) {
+          setLimitReached(true);
+          track('free_limit_reached', { source, from: 'at_limit_result' });
+        }
       }
       if (data.isPro === false) track('paywall_viewed', { source, trigger: 'intro_preview', count: validReplies.length });
       track('reply_displayed', { source, count: validReplies.length, from: 'social_inline' });
@@ -667,8 +681,20 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           </div>
 
           <p className="mt-2.5 text-[11px] text-white/60 text-center">
-            No account or card to try · {FREE_REPLY_LIMIT} free a day · 3 options with Pro
+            No account or card to try · {FREE_REPLY_LIMIT} free tries a day · Unlock all 3 with Pro
           </p>
+
+          {/* Remaining free tries indicator */}
+          {remainingTries !== null && !limitReached && (
+            <p className="mt-2 text-center text-[11px] text-white/50">
+              {remainingTries} of {FREE_REPLY_LIMIT} free {remainingTries === 1 ? 'try' : 'tries'} left today
+            </p>
+          )}
+          {remainingTries === 0 && nextFreeAt && !limitReached && (
+            <p className="mt-2 text-center text-[11px] text-white/50">
+              Next free try in {formatTimeUntil(nextFreeAt)}
+            </p>
+          )}
 
           {limitReached ? (
             <div className="mt-3">

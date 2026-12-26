@@ -91,8 +91,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
               <p className="text-white/70 text-sm leading-relaxed">
                 This page describes Text Wingman and how it differs from {page.competitorName} based on publicly available information. 
                 We focus on verifiable general facts: whether a product is app-based or web-based, whether it uses keyboard permissions, 
-                and similar objective differences. We do not claim specific prices, ratings, or feature details about {page.competitorName} 
-                that may change. {page.competitorName} is a trademark of its respective owner. Text Wingman is a product of Gula Labs.
+                and similar objective differences. We do not claim specific prices, ratings, or feature details about {page.competitorName} that may change. {page.competitorName} is a trademark of its respective owner. Text Wingman is a product of Gula Labs.
               </p>
             </section>
 
@@ -100,7 +99,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
               <div>
                 <p className={styles.eyebrow} style={{ color: '#633499' }}>TRY IT FREE</p>
                 <h2>See how Text Wingman works</h2>
-                <p>{FREE_REPLY_LIMIT} free replies a day, no signup. Paste a text or screenshot and get three options to choose from.</p>
+                <p>{FREE_REPLY_LIMIT} free tries a day, no signup. Your top reply is free; unlock all 3 with Pro.</p>
               </div>
               <Link href="/#studio" className={styles.button}>
                 Try it free <ArrowRight size={16} />

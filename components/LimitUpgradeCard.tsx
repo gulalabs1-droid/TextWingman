@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { track } from '@/lib/analytics';
 import { PLAN_PRICES, FIRST_MONTH_PROMO_CODE, FIRST_MONTH_PRICE_DISPLAY } from '@/lib/pricing';
+import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
 import { isPass7Available } from '@/lib/stripe';
 
 export type LimitUpgradeCardProps = {
@@ -69,10 +70,10 @@ export function LimitUpgradeCard({ nextFreeAt, source }: LimitUpgradeCardProps) 
       className="rounded-2xl border border-brand/30 bg-brand/[0.08] p-4"
     >
       <h2 id="limit-upgrade-title" className="text-sm font-bold text-white">
-        You&apos;ve used today&apos;s 3 free replies.
+        You&apos;ve used today&apos;s {FREE_REPLY_LIMIT} free tries.
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-white/60">
-        Your next free reply unlocks in {formatTimeUntil(nextFreeAt)}. Or keep going now:
+        Your next free try unlocks in {formatTimeUntil(nextFreeAt)}. Or keep going now:
       </p>
 
       <div className="mt-4 flex flex-col gap-2.5">

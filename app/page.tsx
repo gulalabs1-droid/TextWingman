@@ -24,9 +24,8 @@ const softwareSchema = {
   applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', url: SITE_URL,
   description: 'Paste a text or upload a conversation screenshot. Edit and copy your first reply. Try free without an account or card.',
   offers: [
-    { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: `${FREE_REPLY_LIMIT} free replies a day` },
+    { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: `${FREE_REPLY_LIMIT} free tries a day — your top reply is free, unlock all 3 with Pro` },
     { '@type': 'Offer', price: '4.99', priceCurrency: 'USD', description: '7-day pass: one week of Pro, no renewal' },
-    { '@type': 'Offer', price: '3.99', priceCurrency: 'USD', description: 'Weekend Pass: 72 hours, no renewal' },
     { '@type': 'Offer', price: String(PLAN_PRICES.monthly.amount), priceCurrency: 'USD', description: 'Pro billed monthly' },
     { '@type': 'Offer', price: String(PLAN_PRICES.annual.amount), priceCurrency: 'USD', description: 'Pro billed annually' },
   ],
@@ -52,9 +51,9 @@ export default function HomePage() {
       <section className={styles.hero}><div className={`${styles.wrap} ${styles.heroGrid}`}>
         <div className={styles.heroIntro}><div className={styles.tag}><span /> NOT SURE WHAT TO SAY?</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
-          <p className={styles.heroCopy}>Caught staring at that message? Drop it in. Get three replies that sound like you. <strong>{FREE_REPLY_LIMIT} free a day, no signup.</strong></p>
+          <p className={styles.heroCopy}>Caught staring at that message? Drop it in. Your top reply is free; unlock all 3 with Pro. <strong>{FREE_REPLY_LIMIT} free tries a day, no signup.</strong></p>
           <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><Link className={`${styles.button} ${styles.passPill}`} href="/pricing?plan=pass7&source=hero">7-Day Pass · {PLAN_PRICES.pass7.displayAmount}</Link></div>
-          <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} free a day</span><span><Check size={15} /> 3 options with Pro</span><span><Check size={15} /> No signup to try</span></div>
+          <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} free tries a day</span><span><Check size={15} /> Unlock all 3 with Pro</span><span><Check size={15} /> No signup to try</span></div>
         </div>
         <div id="studio" className={styles.studioFrame}><div className={styles.studio}><div className={styles.studioHead}><strong>THE REPLY STUDIO ✳</strong><span><i /> REAL AI, YOUR CALL</span></div><div id="reply-composer" className={styles.studioBody}><QuickReplyComposer embedded /></div></div>
           <aside className={styles.passStrip} aria-label="7-Day Pass">
