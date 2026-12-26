@@ -1,5 +1,18 @@
 .home { --ink:#100b1c; --cream:#fcf8ff; --violet:#d0a7ff; --muted:#c7bad8; --line:#483557; background:var(--ink); color:var(--cream); overflow:hidden; }
 .home * { box-sizing:border-box; }
+.iphone { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:32px 8% 32px 4%; border:1px solid var(--line); border-radius:26px; overflow:hidden; background:radial-gradient(ellipse at 80% 100%,#62319c80,transparent 55%),#1b122b; }
+.iphone h2 { font-size:clamp(28px,3vw,44px); line-height:1.08; letter-spacing:-.05em; margin:10px 0; }
+.iphone h2+p { color:var(--muted); line-height:1.55; margin:0 0 18px; }
+.iphone a { display:inline-flex; align-items:center; gap:8px; color:var(--violet); font-weight:700; min-height:44px; }
+.iphone a:hover { text-decoration:underline; }
+.phonePreview { flex:none; width:254px; padding:48px 14px 70px; margin-bottom:-92px; background:#130e20; border:4px solid #a689c6; border-radius:38px; transform:rotate(6deg); position:relative; }
+.phonePreview::before { content:''; position:absolute; top:12px; left:36%; width:28%; height:18px; background:#050308; border-radius:12px; }
+.phonePreview span { display:block; width:fit-content; background:#382e49; padding:10px 14px; border-radius:18px 18px 18px 4px; font-size:15px; }
+.phonePreview span+span { margin:12px 0 0 auto; border-radius:18px 18px 4px; background:var(--violet); color:var(--ink); }
+@media(max-width:760px) {
+  .iphone { padding:24px 20px 16px; }
+  .phonePreview { display:none; }
+}
 .home a:focus-visible, .home button:focus-visible, .home summary:focus-visible { outline:3px solid #d0a7ff; outline-offset:3px; }
 .wrap { max-width:1300px; padding:0 30px; margin:0 auto; }
 .skip { position:fixed; left:12px; top:-80px; z-index:100; color:#140e1a; background:var(--violet); padding:12px; border-radius:8px; }
@@ -45,7 +58,7 @@
   .heroCopy { font-size:15px; line-height:1.55; }
   /* The studio sits directly below, so buttons that only scroll to it and a
      trust row the composer repeats would just push it off the first screen. */
-  .heroActions,.trust { display:none; }
+  .trust { display:none; }
   .studioFrame,.studioBody,.section,.poll { scroll-margin-top:calc(72px + env(safe-area-inset-top)); }
   .studioHead { padding:13px 17px; }
   .studioHead span { font-size:11px; }
@@ -86,6 +99,46 @@
   .footer nav a { display:inline-flex; align-items:center; min-height:44px; }
   .footer small,.accessNote { font-size:12px; }
   .accessNote { padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+}
+
+.heroActions .passPill {
+  background:linear-gradient(120deg,#7132bc,#57228e);
+  color:white;
+  border:1px solid #c999ff;
+  box-shadow:0 4px 22px #922ef433;
+}
+.heroActions .passPill:hover { background:#7437ba; }
+.passStrip {
+  position:relative;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:14px;
+  padding:18px;
+  border:1px solid #9468bc;
+  border-radius:20px;
+  background:linear-gradient(115deg,#35204f,#21142e);
+}
+.passStrip div { flex:1 1 230px; }
+.passStrip strong { font-size:16px; line-height:1.3; }
+.passStrip p { margin:5px 0 0; font-size:13px; line-height:1.45; color:#e0d5ef; }
+.passStrip a {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:46px; padding:12px 15px; border-radius:14px;
+  font-size:14px; font-weight:800; background:#d9b5ff; color:#200932;
+}
+.passStrip a:hover { background:#eddaff; }
+@media(max-width:700px) {
+  .heroActions { display:flex; margin-top:14px; gap:8px; }
+  .heroActions .button { min-height:44px; font-size:13px; padding:10px 12px; gap:4px; }
+  .heroActions .passPill { flex-grow:1; }
+  .passStrip a { width:100%; }
+}
+@media(max-width:360px) {
+  .heroActions .button { padding-inline:8px; font-size:12px; }
+  .heroActions svg { display:none; }
 }
 @media(max-width:420px) { .nav { gap:8px; }.brand small { display:none; }.navButton { padding:10px 12px; } }
 @media(max-width:360px) { .nav { gap:6px; }.brand { gap:8px; font-size:16px; }.navButton { gap:4px; padding:10px 9px; font-size:11px; }.mobileNav summary { padding:10px 2px; font-size:12px; } }

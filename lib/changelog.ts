@@ -10,6 +10,14 @@ export type ChangelogEntry = {
 // Add new entries at the TOP of this array (newest first)
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '5.2.0',
+    date: '2026-12-20',
+    title: 'Family replies and iPhone early access',
+    description: 'Find the words for a family check-in or a first date.',
+    type: 'improvement',
+    highlights: ['Choose Family in the web reply studio.', 'Watch three short films and join the iPhone list.', 'See the one-time Weekend Pass after your free reply.'],
+  },
+  {
     version: '5.1.0',
     date: '2026-12-15',
     title: 'One free preview, then choose your plan',

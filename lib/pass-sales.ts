@@ -7,9 +7,11 @@ export function passSales(sessions: Stripe.Checkout.Session[]) {
   const groups = new Map<string, { label: string; starts: number; sales: number }>();
   let sales = 0, excluded = 0, cents = 0;
   for (const s of sessions) {
-    const uid = s.client_reference_id;
+    const guest = s.metadata?.flow === 'guest-v1' && s.client_reference_id === null;
+    const intent = typeof s.payment_intent === 'object' ? s.payment_intent : null;
+    const uid = guest ? (intent?.metadata?.pass_owner || s.customer_details?.email?.toLowerCase() || s.id) : s.client_reference_id;
     if (!s.livemode || s.mode !== 'payment' || s.metadata?.product !== 'weekend' ||
-        !uid || uid !== s.metadata.user_id || seen.has(s.id)) continue;
+        !uid || (!guest && uid !== s.metadata.user_id) || seen.has(s.id)) continue;
     seen.add(s.id);
     const source = s.metadata.utm_source || 'unattributed';
     const label = [source, s.metadata.video_id || s.metadata.utm_content].filter(Boolean).join(' / ');

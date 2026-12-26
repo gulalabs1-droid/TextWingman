@@ -7,10 +7,12 @@ import { findCheckoutBlocker } from '@/lib/checkout-eligibility';
 import { guardedCheckout, type CheckoutAttempt, type CheckoutPlan } from '@/lib/checkout-guard';
 import { checkoutGuardStore } from '@/lib/checkout-store';
 import { enforceSecurityRateLimit } from '@/lib/security-rate-limit';
+import { guestCheckout } from '@/lib/guest-pass';
 import { randomUUID } from 'node:crypto';
 import { sanitizeAttribution } from '@/lib/analytics-privacy';
 import { PASS_PRICE, PASS_DURATION, readPass } from '@/lib/weekend-pass';
 import { getUserTier, hasPro } from '@/lib/entitlements';
+import { FIRST_MONTH_PROMO_CODE } from '@/lib/pricing';
 
 const PROMO_CODE_PATTERN = /^[A-Z0-9]{3,20}$/;
 
@@ -20,7 +22,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Checkout is disabled in preview.' }, { status: 503 });
   }
   try {
-    const { plan, trial, analytics, promo } = await request.json();
+    const { plan, trial, analytics, promo, attempt } = await request.json();
 
     const validPlans = ['monthly', 'weekly', 'annual', 'weekend', 'pass7'];
     if (!plan || !validPlans.includes(plan)) {
@@ -55,7 +57,32 @@ export async function POST(request: NextRequest) {
 
     // Server-side auth — get real user, don't trust client-supplied userId
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (!user && plan === 'weekend' && process.env.VERCEL_ENV === 'production' &&
+        process.env.NEXT_PUBLIC_GUEST_PASS === 'on' && (!authError || authError.name === 'AuthSessionMissingError')) {
+      const limit = await enforceSecurityRateLimit(request, 'guest-pass', 8, 600);
+      if (limit) return limit;
+      if (typeof attempt !== 'string' || !/^[a-f0-9-]{36}$/.test(attempt))
+        return NextResponse.json({error: 'Reload pricing to restart checkout.'}, {status:400});
+      const attrs = sanitizeAttribution(analytics?.attribution);
+      const safe: Record<string,string> = {};
+      if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) {
+        for (const key of ['utm_source','utm_campaign','utm_medium','utm_content','video_id','src']) {
+          const value = attrs[key];
+          if (typeof value === 'string') safe[key] = value.slice(0,128);
+        }
+      }
+      const session = await stripe.checkout.sessions.create(guestCheckout(SITE_URL, safe),
+        {idempotencyKey: 'guest-pass-' + attempt});
+      if (!session.livemode || session.amount_total !== 399 || session.currency !== 'usd' || !session.url)
+        throw new Error('Unexpected pass checkout');
+      // An idempotent create may replay an old snapshot after payment.
+      const current = await stripe.checkout.sessions.retrieve(session.id);
+      if (current.status === 'complete') return NextResponse.json({url:'/pricing?pass=claim'});
+      if (current.status !== 'open' || !current.url)
+        return NextResponse.json({error:'Checkout expired. Refresh to restart.', expired:true},{status:409});
+      return NextResponse.json({url:current.url});
+    }
 
     if (!user) {
       return NextResponse.json(
@@ -181,8 +208,21 @@ export async function POST(request: NextRequest) {
     const checkoutPlan = plan as CheckoutPlan;
     const planConfig = PRICING[checkoutPlan];
 
+    // Handle FIRSTMONTH promo: auto-apply for monthly plan, or use allow_promotion_codes
+    // Stripe doesn't allow both discounts and allow_promotion_codes in the same session
     let discountConfig: { discounts?: Array<{ promotion_code: string }>; allow_promotion_codes?: boolean } = { allow_promotion_codes: true };
-    if (promoCode) {
+    const shouldAutoApplyFirstMonth = plan === 'monthly' && (!promoCode || promoCode === FIRST_MONTH_PROMO_CODE);
+    
+    if (shouldAutoApplyFirstMonth) {
+      // Auto-apply FIRSTMONTH for monthly plan by default
+      try {
+        const promoCodes = await stripe.promotionCodes.list({ code: FIRST_MONTH_PROMO_CODE, active: true, limit: 1 });
+        if (promoCodes.data.length > 0) {
+          discountConfig = { discounts: [{ promotion_code: promoCodes.data[0].id }] };
+        }
+      } catch {}
+    } else if (promoCode) {
+      // User provided a different promo code
       try {
         const promoCodes = await stripe.promotionCodes.list({ code: promoCode, active: true, limit: 1 });
         if (promoCodes.data.length > 0) {
@@ -194,7 +234,8 @@ export async function POST(request: NextRequest) {
     const candidate = (): CheckoutAttempt => {
       const attemptId = randomUUID();
       const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
-      const metadata = { user_id: userId, email: userEmail, checkout_guard_id: attemptId, ...trackingMetadata, ...(promoCode ? { promo: promoCode } : {}) };
+      const appliedPromo = shouldAutoApplyFirstMonth ? FIRST_MONTH_PROMO_CODE : promoCode;
+      const metadata = { user_id: userId, email: userEmail, checkout_guard_id: attemptId, ...trackingMetadata, ...(appliedPromo ? { promo: appliedPromo } : {}) };
       return {
         user_id: userId,
         attempt_id: attemptId,

@@ -88,12 +88,13 @@ export default function HomeCourt() {
   };
 
   const total = results?.total ?? 0;
+  const showResults = total >= 20;
   return <div className={styles.poll} id="court-poll">
     <div><p className={styles.eyebrow}>WINGMAN COURT / COMMUNITY VOTE</p><h3>They hit you with “lol”.<br />What are you sending back?</h3><p className={styles.pollNote}>Pick your move and see what the community thinks. One vote per browser when cookies are enabled; you can change your pick.</p></div>
     <div><div className={styles.voteOptions} role="group" aria-label="Choose a reply">
       {COURT_CHOICES.map(choice => <button key={choice.id} type="button" aria-pressed={selected === choice.id} disabled={!results || pending !== null} className={`${styles.vote} ${selected === choice.id ? styles.voteSelected : ''}`} onClick={() => void submitVote(choice.id)}>
-        <strong>{choice.id}</strong><span className={styles.voteText}>{choice.text}</span>{results && total > 0 && <span className={styles.voteCount}>{results.counts[choice.id]} · {votePercent(results.counts[choice.id], total)}%</span>}
+        <strong>{choice.id}</strong><span className={styles.voteText}>{choice.text}</span>{results && showResults && <span className={styles.voteCount}>{results.counts[choice.id]} · {votePercent(results.counts[choice.id], total)}%</span>}
       </button>)}
-    </div><p className={styles.pollFeedback} aria-live="polite">{error || (pending ? 'Saving your vote...' : !results ? 'Loading votes...' : selected ? `Vote saved. ${total} ${total === 1 ? 'vote' : 'votes'} so far.` : total ? `${total} ${total === 1 ? 'vote' : 'votes'} so far. Pick your move.` : 'Be the first to vote.')}</p><Link href="/court" className={styles.courtMore}>Explore more Court cases →</Link></div>
+    </div><p className={styles.pollFeedback} aria-live="polite">{error || (pending ? 'Saving your vote...' : !results ? 'Loading votes...' : !showResults ? (selected ? 'Vote saved. Results appear at 20 votes.' : 'Pick your move. Results appear at 20 votes.') : selected ? `Vote saved. ${total} ${total === 1 ? 'vote' : 'votes'} so far.` : total ? `${total} ${total === 1 ? 'vote' : 'votes'} so far. Pick your move.` : 'Be the first to vote.')}</p><Link href="/court" className={styles.courtMore}>Explore more Court cases →</Link></div>
   </div>;
 }

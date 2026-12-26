@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/site';
 import { SEO_GUIDES } from '@/lib/seo-guides';
+import { COMPARISON_PAGES } from '@/lib/comparison-pages';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date().toISOString();
@@ -30,5 +31,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...staticPages, ...seoPages];
+  const comparisonPages: MetadataRoute.Sitemap = COMPARISON_PAGES.map(page => ({
+    url: `${SITE_URL}/${page.slug}`,
+    lastModified: now,
+    changeFrequency: 'monthly' as const,
+    priority: 0.7,
+  }));
+
+  return [...staticPages, ...seoPages, ...comparisonPages];
 }

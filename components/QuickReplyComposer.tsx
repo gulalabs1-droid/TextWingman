@@ -21,7 +21,7 @@ import {
 } from '@/lib/reply-learning';
 import { SOCIAL_LINKS } from '@/lib/site';
 import { useToast } from '@/components/ui/use-toast';
-import { MAX_SCREENSHOT_BYTES, dataUrlBytes, validateMessage, validateScreenshot, validateScreenshotSource, validateQuickReplies } from '@/lib/quick-reply';
+import { MAX_SCREENSHOT_BYTES, dataUrlBytes, validateMessage, validateScreenshot, validateScreenshotSource, validateQuickReplies, validatePreview } from '@/lib/quick-reply';
 import { compressImage } from '@/lib/compress-image';
 import { ScreenshotViewer } from '@/components/ScreenshotViewer';
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
@@ -54,6 +54,7 @@ const contextOptions = [
   { id: 'crush', label: 'Dating' },
   { id: 'friend', label: 'Friend' },
   { id: 'work', label: 'Work' },
+  { id: 'family', label: 'Family' },
 ] as const;
 type ReplyContext = typeof contextOptions[number]['id'];
 
@@ -99,6 +100,26 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
   const [outcomeAnswered, setOutcomeAnswered] = useState(false);
   const [showProOffer, setShowProOffer] = useState(false);
   const [freeResult, setFreeResult] = useState(false);
+  const [locked, setLocked] = useState<Array<{ tone: keyof typeof replyLabels; opening: string | null }>>([]);
+  const [goal,setGoal] = useState('');
+  const [previewId,setPreviewId] = useState('');
+  const [retrying,setRetrying] = useState(false);
+  const [retryError,setRetryError] = useState(false);
+  async function alternative() {
+    if (retrying || !previewId || replies.length !== 1) return;
+    setRetrying(true);
+    try {
+      const res = await fetch('/api/pass/replies',{method:'POST',headers:{'x-preview-alternative':previewId}});
+      if (!res.ok) throw new Error();
+      const [option] = validatePreview([(await res.json()).alternative]);
+      const generationId = replies[0].generationId;
+      setReplies(previous=>previous.length===1 && previous[0].generationId===generationId ?
+        [...previous,{...option,generationId,replyId:replyIdFor(generationId,option.tone)}] : previous);
+      setLocked(previous=>previous.filter(item=>item.tone!==option.tone));
+      setRetryError(false);
+    } catch { setRetryError(true); }
+    finally { setRetrying(false); }
+  }
   const [passDismissed, setPassDismissed] = useState(false);
   const [nextFreeAt, setNextFreeAt] = useState<Date | null>(null);
   const copiedTexts = useRef<Record<string, string>>({});
@@ -145,7 +166,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       .then(data => {
         if (!active || !data || typeof data.message !== 'string' || textareaRef.current?.value) return;
         setMsg(data.message);
-        if (['crush', 'friend', 'work'].includes(data.context)) setContext(data.context as ReplyContext);
+        if (['crush', 'friend', 'work', 'family'].includes(data.context)) setContext(data.context as ReplyContext);
         track('culture_example_loaded', { case_id: caseId });
       }).catch(() => {});
     return () => { active = false; };
@@ -188,7 +209,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
     text = validation.message;
     if (freeResult && !isExample && replies.length) {
       setLimitReached(true);
-      setReplyError('Your free preview is complete. Your first reply is still below.');
+      setReplyError('You\'ve used your free replies for now. Your first reply is still below.');
       track('free_limit_reached', { source, from: 'intro_preview' });
       return;
     }
@@ -213,7 +234,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       const response = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, context, analytics: getAnalyticsContext() }),
+        body: JSON.stringify({ message: text, context, goal, analytics: getAnalyticsContext() }),
         signal: controller.signal,
       });
       const data = await response.json();
@@ -232,12 +253,15 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         throw new Error(data.message || data.error || 'Could not generate replies. Please try again.');
       }
       const generationId = createReplyGenerationId();
-      const validReplies: QuickReply[] = validateQuickReplies(data.replies, data.isPro === false)
+      const validReplies: QuickReply[] = (data.isPro === false ? validatePreview(data.replies) : validateQuickReplies(data.replies))
         .map(reply => ({ ...reply, generationId, replyId: replyIdFor(generationId, reply.tone) }));
       setLastMessage(text);
       setReplies(validReplies);
       setFreeResult(data.isPro === false);
-      if (data.isPro === false) track('paywall_viewed', { source, trigger: 'intro_preview' });
+      setPreviewId(data.previewId || '');
+      setRetryError(false);
+      setLocked(data.isPro === false ? data.locked ?? [] : []);
+      if (data.isPro === false) track('paywall_viewed', { source, trigger: 'intro_preview', count: validReplies.length });
       track('reply_displayed', { source, count: validReplies.length, from: 'social_inline' });
       sendReplyLearningEvent({
         event: 'generated',
@@ -285,7 +309,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         }
         copiedTexts.current[reply.replyId] = text;
       }
-      savePendingOutcome({ generationId: reply.generationId, replyId: reply.replyId, tone: reply.tone, context, theirMessagePreview: lastMessage });
+      savePendingOutcome({ generationId: reply.generationId, replyId: reply.replyId, tone: reply.tone, context, theirMessagePreview: '' });
       setOutcomeReply(reply);
     } catch {
       toast({ title: 'Select and copy the reply', description: 'Your browser did not allow clipboard access.' });
@@ -496,10 +520,10 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
         <div ref={inputCardRef} className={`rounded-3xl bg-white/[0.04] border border-white/[0.08] p-4 sm:p-5 backdrop-blur-sm mb-5 ${embedded ? homeStyles.composerInput : ''}`}>
           <fieldset className="mb-3">
             <legend className="mb-2 text-sm font-semibold text-white/80">Who sent it?</legend>
-            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/[0.08] bg-black/30 p-1">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1.5 rounded-2xl border border-white/[0.08] bg-black/30 p-1">
               {contextOptions.map(option => (
                 <label key={option.id} className={`flex min-h-10 cursor-pointer items-center justify-center rounded-xl text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/60 ${context === option.id ? 'bg-brand/25 text-white' : 'text-white/55 hover:text-white/80'} ${embedded ? context === option.id ? homeStyles.composerChoiceActive : homeStyles.composerChoice : ''}`}>
-                  <input type="radio" name={embedded ? 'home-context' : 'social-context'} value={option.id} checked={context === option.id} onChange={() => { setContext(option.id); track('context_selected', { source, context: option.id }); }} disabled={generating || uploading} className="sr-only" />
+                  <input type="radio" name={embedded ? 'home-context' : 'social-context'} value={option.id} checked={context === option.id} onChange={() => { setContext(option.id); setGoal(''); track('context_selected', { source, context: option.id }); }} disabled={generating || uploading} className="sr-only" />
                   {option.label}
                 </label>
               ))}
@@ -512,14 +536,18 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 type="button"
                 disabled={generating || uploading}
                 onClick={() => {
-                  const demo = context === 'work'
+                  const demo = context === 'family'
+                    ? { label: 'Family check-in', text: 'Did I do something wrong? You never call anymore.', replies: {
+                      shorter: 'No, Dad. Can I call now?', spicier: 'Still making those pancakes? I miss our Sundays.',
+                      softer: "You didn't do anything wrong. I'm sorry I've been quiet." } }
+                    : context === 'work'
                     ? { label: 'Work deadline', text: 'Could you get this done by noon?', replies: {
-                      shorter: 'I’ll check my schedule and get back to you.',
+                      shorter: "I'll check my schedule and get back to you.",
                       spicier: 'Which part do you need first?',
                       softer: 'I can send a draft by noon if that helps.' } }
                     : context === 'friend'
                       ? { label: 'Friend check-in', text: 'Today was a lot.', replies: {
-                        shorter: 'I’m here.', spicier: 'Want to talk or want a distraction?',
+                        shorter: "I'm here.", spicier: 'Want to talk or want a distraction?',
                         softer: 'That sounds rough. Want me to call?' } }
                       : exampleChips[0];
                   showExample(demo, 'instant_demo');
@@ -583,6 +611,18 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               </button>
             </div>
           )}
+          {(context === 'family' || context === 'friend' || context === 'crush') && <fieldset className="my-3" disabled={generating || uploading}>
+            <legend className="text-sm font-semibold">What do you want to happen? <span className="text-white/60">(optional)</span></legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {([['reconnect','Reconnect'],['distance','Keep distance'],['time','Buy time']] as const).map(([id,label])=>
+                <button key={id} type="button" aria-pressed={goal===id} onClick={()=>setGoal(goal===id?'':id)}
+                  className="min-h-11 rounded-full border border-white/20 px-3 text-sm aria-pressed:bg-[#d0a7ff] aria-pressed:text-black">{label}</button>)}
+            </div>
+          </fieldset>}
+          <details className="mt-2 text-xs leading-relaxed text-white/70">
+            <summary className="cursor-pointer py-2">What gets saved?</summary>
+            OpenAI processes your text. Signed-in history includes messages and drafts. Learning records actions, IDs, tone, context and style stats, not the conversation itself. The latest preview drafts stay encrypted in this browser for up to 24 hours. <Link href="/privacy" className="underline">Privacy</Link>
+          </details>
           {!embedded && <p id="message-privacy" className="mt-2 text-xs text-white/50">
             Remove names and numbers. Your message is sent to OpenAI to generate replies.{' '}
             <Link href="/privacy" className="underline underline-offset-2 hover:text-white/80">Privacy</Link>
@@ -687,19 +727,23 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                     <button onClick={() => setEditingReply(editingReply === reply.replyId ? null : reply.replyId)} className={`min-h-11 text-xs font-semibold text-brand-soft hover:text-white ${embedded ? homeStyles.composerEdit : ''}`}>{editingReply === reply.replyId ? 'Done editing' : 'Make it sound like you'}</button>
                     {!isExample && copiedReply === reply.replyId && <button onClick={() => handleSent(reply)} disabled={sentReply === reply.replyId} className="min-h-10 text-xs font-semibold text-emerald-200 disabled:opacity-60">{sentReply === reply.replyId ? 'Marked as sent by you' : 'I sent this (optional)'}</button>}
                   </div>
-                  {freeResult && !isExample && !passDismissed && !showProOffer && (
+                  {freeResult && !isExample && previewId && replies.length===1 && <>
+                    <button type="button" onClick={alternative} disabled={retrying} className="min-h-11 text-sm font-bold text-[#d0a7ff] underline">{retrying ? 'Opening…' : reply.tone==='softer' ? 'Try a gentler, shorter version free' : 'Try again, warmer · Free'}</button>
+                    {retryError && <p role="status">Couldn&apos;t open this preview. Keep this browser open and allow cookies.</p>}
+                  </>}
+                  {freeResult && reply === replies[replies.length - 1] && !isExample && !passDismissed && !showProOffer && (
                     <aside className="mt-2 rounded-xl border border-brand/30 bg-brand/10 px-3 pt-3 text-sm text-white">
-                      <p className="font-bold">Keep the conversation going</p>
+                      <p className="font-bold">Want another way to say it?</p>
                       <div className="my-2 grid gap-2 text-xs text-white/80 sm:grid-cols-2">
-                        {(['spicier', 'softer'] as const).map(tone => (
+                        {locked.map(({ tone, opening }) => (
                           <span key={tone} className="flex items-center gap-2 rounded-lg border border-white/15 px-2 py-2">
-                            <Lock aria-hidden="true" className="h-3 w-3" />{replyLabels[tone]} · Pro
+                            <Lock aria-hidden="true" className="h-3 w-3" /><span>{replyLabels[tone]}{opening && <span className="mt-1 block text-sm text-white">{opening}</span>}</span>
                           </span>
                         ))}
                       </div>
-                      <p className="mt-1 text-xs text-white/80">Get three options on new replies and unlimited coaching for 72 hours from payment. $3.99 once. No renewal.</p>
+                      <p className="mt-1 text-xs text-white/80">{previewId ? 'Unlock all three original replies in this browser within 24 hours.' : 'Get three options on new texts.'} 7 days of Pro from payment. No renewal.</p>
                       <div className="flex flex-wrap items-center justify-between gap-x-3">
-                        <Link className="inline-flex min-h-11 items-center font-bold text-brand-soft underline" href="/pricing?plan=weekend" onClick={() => track('upgrade_clicked', { source, from: copiedReply ? 'after_copy' : 'intro_preview', plan: 'weekend' })}>Get Weekend Pass · $3.99</Link>
+                        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#d0a7ff] px-4 font-bold text-[#200932] hover:bg-[#ebd6ff]" href="/pricing?plan=pass7" onClick={() => track('upgrade_clicked', { source, from: copiedReply ? 'after_copy' : 'intro_preview', plan: 'pass7', count: replies.length })}>Get 7-Day Pass · $4.99</Link>
                         <button type="button" className="min-h-11 text-white/80" onClick={() => setPassDismissed(true)}>Not now</button>
                       </div>
                     </aside>
@@ -713,9 +757,9 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 Now try it with your text <ArrowRight className="h-4 w-4" />
               </button>
             )}
-            {!isExample && <div className={`mt-4 rounded-2xl border border-brand/25 bg-brand/10 p-4 ${embedded ? homeStyles.composerSave : ''}`}>
+            {!isExample && (!freeResult || passDismissed) && <div className={`mt-4 rounded-2xl border border-brand/25 bg-brand/10 p-4 ${embedded ? homeStyles.composerSave : ''}`}>
               <h3 className="font-bold">Save this conversation for free.</h3>
-              <p className="mb-3 mt-1 text-xs leading-relaxed text-white/55">Keep your thread with a free account. Saving does not reset the preview.</p>
+              <p className="mb-3 mt-1 text-xs leading-relaxed text-white/55">Keep your thread with a free account. Saving does not reset your free uses.</p>
               <Link href={`/login?mode=signup&redirect=${encodeURIComponent('/app?restore=1')}`} onClick={() => { savePendingThread(); track('signup_cta_click', { source, from: 'social_inline_result', handoff: 'restore_thread' }); }} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-brand-ink hover:bg-brand-soft ${embedded ? homeStyles.composerSaveButton : ''}`}>
                 <BookmarkPlus className="h-4 w-4" /> Save this conversation free
               </Link>
@@ -743,11 +787,11 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 <h3 className="text-sm font-bold text-white">They replied. Keep the streak going.</h3>
                 <p className="mt-1 text-xs leading-relaxed text-white/60">Pro gives unlimited replies and Deep Analysis for uploaded conversations.</p>
                 <Link
-                  href="/pricing"
+                  href="/pricing?plan=pass7"
                   onClick={() => track('upgrade_clicked', { source, from: 'outcome_win' })}
                   className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-brand-ink hover:bg-brand-soft"
                 >
-                  Compare plans from $3.99 <ArrowRight className="h-4 w-4" />
+                  7-Day Pass · $4.99 once · 7 days <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             )}

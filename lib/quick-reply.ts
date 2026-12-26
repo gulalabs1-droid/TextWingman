@@ -40,6 +40,16 @@ export function dataUrlBytes(dataUrl: string): number {
   return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
 }
 
+export function validatePreview(value: unknown) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) throw new Error('Invalid preview');
+  return value.map((item,index) => {
+    const tone = TONES.find(t=>t===item?.tone);
+    if (!tone || (index && value[0]?.tone === tone) || typeof item.text !== 'string' || !item.text.trim())
+      throw new Error('Invalid preview');
+    return {tone,text:item.text.trim()};
+  });
+}
+
 export function validateQuickReplies(value: unknown, preview = false): Array<{ tone: (typeof TONES)[number]; text: string }> {
   if (!Array.isArray(value)) throw new Error('No replies came back. Your text is still here; try again.');
   return (preview ? TONES.slice(0, 1) : TONES).map(tone => {

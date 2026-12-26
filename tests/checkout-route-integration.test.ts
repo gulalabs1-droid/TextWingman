@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { seal, previewCookie } from '../lib/preview-envelope';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 
 const userId = '00000000-0000-0000-0000-000000000001';
-const user = { id: userId, email: 'checkout-qa@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };
+const user = { email_confirmed_at: new Date().toISOString(), id: userId, email: 'checkout-qa@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };
 
 function cookie() {
   const b64 = (x: unknown) => Buffer.from(JSON.stringify(x)).toString('base64url');
@@ -20,6 +21,14 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
   let guard: Row | null = null;
   let subscriptionStatus: 'active' | 'canceled' | null = null;
   let failGuard = false;
+  let testingPass = false;
+  let failSave = true;
+  const charge = { paid:true, captured:true, amount_captured:399, amount_refunded:0, disputed:false, created:Math.floor(Date.now()/1000) };
+  const intent = { id:'pi_guest', status:'succeeded', latest_charge:charge, metadata:{pass_owner:''} };
+  const guest = {id:'cs_guest', url:'https://checkout.stripe.com/example', livemode:true,
+    mode:'payment', status:'open', payment_status:'unpaid', amount_total:399, currency:'usd',
+    client_reference_id:null, metadata:{product:'weekend', flow:'guest-v1'}, customer_details:{email:user.email},
+    line_items:{has_more:false,data:[{price:{id:'price_1UlxEsHpik4qZqqS6Bzowc9Z'},quantity:1}]},payment_intent:intent};
   const sessions = new Map<string, Session>();
   const requests = new Map<string, string>();
   const threads = new Map([['mine', userId], ['theirs', '00000000-0000-0000-0000-000000000002']]);
@@ -31,6 +40,29 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
+      if (testingPass) {
+        if (url.pathname === '/stripe/v1/checkout/sessions' && req.method === 'POST') {
+          const fields = new URLSearchParams(await readBody(req));
+          if (fields.get('mode') !== 'payment' || fields.get('metadata[flow]') !== 'guest-v1' ||
+              fields.get('line_items[0][price]') !== guest.line_items.data[0].price.id ||
+              fields.get('payment_method_types[0]') !== 'card' ||
+              !fields.get('success_url')?.endsWith('/pricing?pass=claim')) return send(res,400,{});
+          return send(res,200,guest);
+        }
+        if (url.pathname === '/stripe/v1/checkout/sessions' && url.searchParams.get('customer_details[email]') === user.email)
+          return send(res,200,{object:'list',data:[guest],has_more:false});
+        if (url.pathname === '/stripe/v1/checkout/sessions/cs_guest') return send(res,200,guest);
+        if (url.pathname === '/stripe/v1/payment_intents/pi_guest') {
+          intent.metadata.pass_owner = new URLSearchParams(await readBody(req)).get('metadata[pass_owner]') || '';
+          return send(res,200,intent);
+        }
+        if (url.pathname === '/auth/v1/admin/users/'+userId) {
+          if (failSave) return send(res,400,{message:'temporary failure'});
+          user.app_metadata = JSON.parse(await readBody(req)).app_metadata;
+          return send(res,200,user);
+        }
+        if (['/rest/v1/profiles','/rest/v1/entitlements','/rest/v1/subscriptions'].includes(url.pathname)) return send(res,200,null);
+      }
       if (url.pathname === '/auth/v1/user') return send(res, 200, user);
       if (url.pathname === '/rest/v1/rpc/take_security_rate_limit') return send(res, 200, [{ allowed: true, retry_after_seconds: 600 }]);
       if (url.pathname === '/rest/v1/subscriptions') return send(res, 200, []);
@@ -105,7 +137,7 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     await new Promise<void>((resolveClose, reject) => probe.close(error => error ? reject(error) : resolveClose()));
     app = spawn('./node_modules/.bin/next', ['dev', '--hostname', '127.0.0.1', '--port', String(appPort)], {
       cwd: process.cwd(),
-      env: { ...process.env, NODE_OPTIONS: `--require ${JSON.stringify(resolve('tests/fixtures/stripe-local-only.cjs'))}`, CHECKOUT_TEST_PORT: String(address.port), NODE_ENV: 'development', NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${address.port}`, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon', SUPABASE_SERVICE_ROLE_KEY: 'test-service', STRIPE_SECRET_KEY: 'sk_test_local_only', STRIPE_PRICE_ID_MONTHLY: 'price_monthly', STRIPE_PRICE_ID_ANNUAL: 'price_annual', NEXT_PUBLIC_APP_URL: 'https://example.invalid', OPENAI_API_KEY: 'test-openai' },
+      env: { ...process.env, NODE_OPTIONS: `--require ${JSON.stringify(resolve('tests/fixtures/stripe-local-only.cjs'))}`, CHECKOUT_TEST_PORT: String(address.port), NODE_ENV: 'development', VERCEL_ENV:'production', NEXT_PUBLIC_GUEST_PASS:'on', NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${address.port}`, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon', SUPABASE_SERVICE_ROLE_KEY: 'test-service', STRIPE_SECRET_KEY: 'sk_test_local_only', STRIPE_PRICE_ID_MONTHLY: 'price_monthly', STRIPE_PRICE_ID_ANNUAL: 'price_annual', NEXT_PUBLIC_APP_URL: 'https://example.invalid', OPENAI_API_KEY: 'test-openai' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     app.stdout?.on('data', chunk => { output = (output + chunk.toString()).slice(-8000); });
@@ -140,6 +172,38 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     subscriptionStatus = 'canceled';
     assert.equal((await checkout({ plan: 'annual' })).status, 200);
     assert.equal(sessions.size, 2);
+    testingPass = true;
+    const drafts = (['softer','shorter','spicier'] as const).map(tone=>({tone,text: 'original '+tone}));
+    const sealed = seal({drafts,owner:null,id:'test',count:1,until:Date.now()+60000},'test-service');
+    const unlock = (alternate=false) => fetch('http://127.0.0.1:'+appPort+'/api/pass/replies',{
+      method:'POST',headers:{cookie:cookie()+'; '+previewCookie+'='+sealed,...(alternate?{'x-preview-alternative':'test'}:{})}});
+    assert.equal((await unlock()).status,403);
+    assert.deepEqual(await (await unlock(true)).json(),{alternative:drafts[1]});
+    const attempt = {plan:'weekend',attempt:'51cd203f-3359-4006-a52b-dce57c70dd39'};
+    const claim = () => fetch('http://127.0.0.1:'+appPort+'/api/pass/claim',{method:'POST',headers:{cookie:cookie()}});
+    const usage = async () => (await fetch('http://127.0.0.1:'+appPort+'/api/usage',{headers:{cookie:cookie()}})).json();
+    assert.equal((await (await checkout(attempt,false)).json()).url,guest.url);
+    assert.equal((await claim()).status,404);
+    guest.status='complete';
+    guest.payment_status='paid';
+    assert.equal((await (await checkout(attempt,false)).json()).url,'/pricing?pass=claim');
+    guest.customer_details.email='other@example.invalid';
+    assert.equal((await claim()).status,404);
+    guest.customer_details.email=user.email;
+    assert.equal((await claim()).status,503);
+    assert.equal(intent.metadata.pass_owner,userId);
+    failSave=false;
+    assert.equal((await claim()).status,200);
+    assert.equal((await claim()).status,200);
+    const access = await usage();
+    assert.equal(access.isPro,true);
+    assert.deepEqual(await (await unlock()).json(),{replies:drafts});
+    assert.equal(access.passExpires,new Date((charge.created+259200)*1000).toISOString());
+    charge.amount_refunded=399;
+    assert.equal((await unlock()).status,403);
+    assert.equal((await claim()).status,404);
+    user.app_metadata={};
+    testingPass=false;
     failGuard = true;
     assert.equal((await checkout({ plan: 'monthly' })).status, 500);
     assert.equal(sessions.size, 2);

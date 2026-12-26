@@ -1893,7 +1893,7 @@ export default function AppPage() {
         </div>
 
         {/* Trial Banner - shows for invite/beta trial users */}
-        {passEnd && <a href="/billing" className="block text-center text-xs text-brand py-2">Weekend Pass until {new Date(passEnd).toLocaleString()} · No renewal</a>}
+        {passEnd && <Link href="/billing" className="block text-center text-xs text-brand py-2">Weekend Pass until {new Date(passEnd).toLocaleString()} · No renewal</Link>}
         {isPro && !passEnd && trialDaysLeft !== null && (
           <div className={`mb-4 p-4 rounded-2xl backdrop-blur border transition-all duration-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
             trialDaysLeft <= 1 
