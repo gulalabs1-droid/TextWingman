@@ -12,10 +12,10 @@ export type LimitUpgradeCardProps = {
   source: string;
 };
 
-function formatTimeUntil(date: Date | null): string {
-  if (!date) return 'soon';
+function formatTimeUntil(date: Date | null): string | null {
+  if (!date) return null;
   const ms = date.getTime() - Date.now();
-  if (ms <= 0) return 'soon';
+  if (ms <= 0) return null;
   const hours = Math.floor(ms / (1000 * 60 * 60));
   const minutes = Math.ceil((ms % (1000 * 60 * 60)) / (1000 * 60));
   if (hours > 0) return `${hours}h ${minutes}m`;
@@ -36,6 +36,7 @@ function buildUtmParams(source: string): URLSearchParams {
 
 export function LimitUpgradeCard({ nextFreeAt, source }: LimitUpgradeCardProps) {
   const pass7Available = isPass7Available();
+  const timeUntil = formatTimeUntil(nextFreeAt);
   
   useEffect(() => {
     track('paywall_viewed', { source, from: 'limit_card' });
@@ -73,7 +74,7 @@ export function LimitUpgradeCard({ nextFreeAt, source }: LimitUpgradeCardProps) 
         You&apos;ve used today&apos;s {FREE_REPLY_LIMIT} free tries.
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-white/60">
-        Your next free try unlocks in {formatTimeUntil(nextFreeAt)}. Or keep going now:
+        Your next free try unlocks {timeUntil ? `in ${timeUntil}` : 'within 24 hours'}. Or keep going now:
       </p>
 
       <div className="mt-4 flex flex-col gap-2.5">

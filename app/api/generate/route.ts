@@ -9,7 +9,7 @@ import { goalFor, goals, opening, rankedReplies } from '@/lib/preview-choice';
 import { seal, lifetime, previewCookie } from '@/lib/preview-envelope';
 import { randomUUID } from 'node:crypto';
 import { rateLimit, tooManyRequests } from '@/lib/api-guards';
-import { reserveIntro, releaseIntro, exhausted, getUsageStats } from '@/lib/intro-use';
+import { reserveIntro, releaseIntro, getUsageStats } from '@/lib/intro-use';
 import { FREE_REPLY_LIMIT, nextFreeAt as computeNextFreeAt } from '@/lib/usage-limits';
 
 // Use service role key to bypass RLS for usage tracking
@@ -107,7 +107,20 @@ export async function POST(request: NextRequest) {
     const previewCount = process.env.TW_PREVIEW_EXPERIMENT === 'on' && Math.random() < 0.5 ? 2 : 1;
     const pendingMetadata = { ...requestAnalytics.metadata, preview_count: previewCount };
     const id = await reserveIntro(supabase, request, userId, pendingMetadata);
-    if (!id) return NextResponse.json(exhausted, { status: 429 });
+    if (!id) {
+      // Compute nextFreeAt for the 429 response
+      let nextFreeAt: string | null = null;
+      try {
+        const stats = await getUsageStats(supabase, request, userId);
+        const nextAt = computeNextFreeAt(stats.oldestAt);
+        nextFreeAt = nextAt?.toISOString() ?? null;
+      } catch {}
+      return NextResponse.json({
+        error: 'Usage limit reached',
+        message: `You've used today's ${FREE_REPLY_LIMIT} free tries.`,
+        nextFreeAt,
+      }, { status: 429 });
+    }
     const usageLog = { id };
     let drafts;
     let replies;

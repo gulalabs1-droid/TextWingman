@@ -22,9 +22,9 @@ function PlanCards({ pass7Available }: { pass7Available: boolean }) {
           </div>
           <Link
             href="/pricing?plan=pass7&start=1"
-            className="shrink-0 rounded-xl bg-[#d0a7ff] px-6 py-4 text-center text-sm font-black text-[#200932] hover:bg-[#ebd6ff]"
+            className="shrink-0 rounded-xl bg-[#d0a7ff] px-6 py-4 text-center text-sm font-black text-[#200932] hover:bg-[#ebd6ff] whitespace-nowrap"
           >
-            Get 7 days for {PLAN_PRICES.pass7.displayAmount}
+            Get 7-Day Pass · {PLAN_PRICES.pass7.displayAmount}
           </Link>
         </section>
       )}
@@ -61,9 +61,9 @@ function PlanCards({ pass7Available }: { pass7Available: boolean }) {
           </ul>
           <Link
             href="/pricing?plan=monthly&start=1"
-            className="w-full py-3.5 bg-[#d0a7ff] text-[#200932] font-black text-sm rounded-xl hover:bg-[#ebd6ff] transition-colors text-center block"
+            className="w-full py-3.5 bg-[#d0a7ff] text-[#200932] font-black text-sm rounded-xl hover:bg-[#ebd6ff] transition-colors text-center block whitespace-nowrap"
           >
-            Get first month for {FIRST_MONTH_PRICE_DISPLAY} →
+            Start for {FIRST_MONTH_PRICE_DISPLAY} →
           </Link>
         </div>
 
@@ -74,7 +74,7 @@ function PlanCards({ pass7Available }: { pass7Available: boolean }) {
             <p className="text-white/45 text-xs mt-1.5">No card required.</p>
           </div>
           <ul className="space-y-2.5 mb-7 flex-1">
-            <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> {FREE_REPLY_LIMIT} free replies a day</li>
+            <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> {FREE_REPLY_LIMIT} free tries a day</li>
             <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Edit and copy your reply</li>
             <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Paste a text or upload a screenshot</li>
             <li className="flex items-start gap-2.5 text-white/80 text-sm"><Check className="mt-0.5 h-4 w-4 text-[#d0a7ff] flex-shrink-0" /> Save conversations with a free account</li>
@@ -210,7 +210,7 @@ function NonProHeader() {
       <p className="text-lg text-white/50">
         Get reply ideas, follow-up suggestions, and a coach to help you think through your next move.
       </p>
-      <p className="mt-3 text-sm text-white/55">The free plan includes {FREE_REPLY_LIMIT} free replies a day, no signup.</p>
+      <p className="mt-3 text-sm text-white/55">The free plan includes {FREE_REPLY_LIMIT} free tries a day, no signup.</p>
     </div>
   );
 }
@@ -221,7 +221,7 @@ function TrustBadges() {
       <span>✓ Secure payment</span>
       <span>✓ Cancel anytime</span>
       <span>✓ Instant access</span>
-      <span>✓ {FREE_REPLY_LIMIT} free replies a day</span>
+      <span>✓ {FREE_REPLY_LIMIT} free tries a day</span>
     </div>
   );
 }

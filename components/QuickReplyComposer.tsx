@@ -28,10 +28,10 @@ import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
 import { LimitUpgradeCard } from '@/components/LimitUpgradeCard';
 import homeStyles from '@/app/homepage.module.css';
 
-function formatTimeUntil(date: Date | null): string {
-  if (!date) return 'soon';
+function formatTimeUntil(date: Date | null): string | null {
+  if (!date) return null;
   const ms = date.getTime() - Date.now();
-  if (ms <= 0) return 'soon';
+  if (ms <= 0) return null;
   const hours = Math.floor(ms / (1000 * 60 * 60));
   const minutes = Math.ceil((ms % (1000 * 60 * 60)) / (1000 * 60));
   if (hours > 0) return `${hours}h ${minutes}m`;
@@ -690,9 +690,9 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               {remainingTries} of {FREE_REPLY_LIMIT} free {remainingTries === 1 ? 'try' : 'tries'} left today
             </p>
           )}
-          {remainingTries === 0 && nextFreeAt && !limitReached && (
+          {remainingTries === 0 && !limitReached && (
             <p className="mt-2 text-center text-[11px] text-white/50">
-              Next free try in {formatTimeUntil(nextFreeAt)}
+              Next free try {formatTimeUntil(nextFreeAt) ? `in ${formatTimeUntil(nextFreeAt)}` : 'within 24 hours'}
             </p>
           )}
 
