@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { captureAttribution, track } from '@/lib/analytics';
+import { captureAttribution, readFirstTouch, track } from '@/lib/analytics';
 import { useToast } from '@/hooks/use-toast';
 import { FIRST_MONTH_PROMO_CODE } from '@/lib/pricing';
 
@@ -109,10 +109,11 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
         attempt = localStorage.getItem(key) || crypto.randomUUID();
         localStorage.setItem(key, attempt);
       }
+      const firstTouch = readFirstTouch();
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan, promo: effectivePromo || undefined, attempt, analytics: { attribution } }),
+        body: JSON.stringify({ plan, promo: effectivePromo || undefined, attempt, analytics: { attribution, firstTouch } }),
       });
 
       const data = await res.json();

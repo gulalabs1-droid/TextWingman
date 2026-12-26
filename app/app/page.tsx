@@ -19,7 +19,7 @@ import { resumePath, savePendingCoach, takePendingCoach, type UpgradePlanChoice 
 import { ScreenshotViewer } from '@/components/ScreenshotViewer';
 import { UpgradeSheet } from '@/components/UpgradeSheet';
 import { VoiceInputButton } from '@/components/VoiceInputButton';
-import { captureAttribution, getAnalyticsContext, track } from '@/lib/analytics';
+import { captureAttribution, getAnalyticsContext, readFirstTouch, track } from '@/lib/analytics';
 import { PLAN_PRICES } from '@/lib/pricing';
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
 import {
@@ -1772,10 +1772,12 @@ export default function AppPage() {
     track('checkout_started', { plan, source, from: 'app_paywall' });
     try {
       const promo = plan === 'monthly' ? 'FIRSTMONTH' : undefined;
+      const attr = captureAttribution();
+      const firstTouch = readFirstTouch();
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan, promo, analytics: { attribution: captureAttribution() } }),
+        body: JSON.stringify({ plan, promo, analytics: { attribution: attr, firstTouch } }),
       });
       const data = await res.json();
       if (data.url) {

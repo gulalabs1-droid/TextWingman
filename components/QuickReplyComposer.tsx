@@ -261,6 +261,12 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       setPreviewId(data.previewId || '');
       setRetryError(false);
       setLocked(data.isPro === false ? data.locked ?? [] : []);
+      // Show limit card if user has hit their free limit (remaining = 0)
+      if (data.isPro === false && data.usage?.remaining === 0) {
+        setLimitReached(true);
+        if (data.usage.nextFreeAt) setNextFreeAt(new Date(data.usage.nextFreeAt));
+        track('free_limit_reached', { source, from: 'at_limit_result' });
+      }
       if (data.isPro === false) track('paywall_viewed', { source, trigger: 'intro_preview', count: validReplies.length });
       track('reply_displayed', { source, count: validReplies.length, from: 'social_inline' });
       sendReplyLearningEvent({

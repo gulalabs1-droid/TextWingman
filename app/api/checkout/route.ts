@@ -9,7 +9,7 @@ import { checkoutGuardStore } from '@/lib/checkout-store';
 import { enforceSecurityRateLimit } from '@/lib/security-rate-limit';
 import { guestCheckout } from '@/lib/guest-pass';
 import { randomUUID } from 'node:crypto';
-import { sanitizeAttribution } from '@/lib/analytics-privacy';
+import { sanitizeAttribution, sanitizeFirstTouch, analyticsToken } from '@/lib/analytics-privacy';
 import { PASS_PRICE, PASS_DURATION, readPass } from '@/lib/weekend-pass';
 import { getUserTier, hasPro } from '@/lib/entitlements';
 import { FIRST_MONTH_PROMO_CODE } from '@/lib/pricing';
@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
       if (typeof attempt !== 'string' || !/^[a-f0-9-]{36}$/.test(attempt))
         return NextResponse.json({error: 'Reload pricing to restart checkout.'}, {status:400});
       const attrs = sanitizeAttribution(analytics?.attribution);
+      const firstTouch = sanitizeFirstTouch(analytics?.firstTouch);
       const safe: Record<string,string> = {};
       if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) {
         for (const key of ['utm_source','utm_campaign','utm_medium','utm_content','video_id','src']) {
@@ -72,6 +73,12 @@ export async function POST(request: NextRequest) {
           if (typeof value === 'string') safe[key] = value.slice(0,128);
         }
       }
+      // Add first-touch and last-touch src for attribution
+      if (firstTouch?.src) safe.src_first = firstTouch.src.slice(0, 128);
+      if (attrs?.src) safe.src_last = attrs.src.slice(0, 128);
+      // Partner code is extracted from src=partner_<handle>
+      const partnerMatch = (firstTouch?.src || attrs?.src || '').match(/^partner_([a-z0-9_-]+)$/i);
+      if (partnerMatch) safe.partner = partnerMatch[1].slice(0, 64);
       const session = await stripe.checkout.sessions.create(guestCheckout(SITE_URL, safe),
         {idempotencyKey: 'guest-pass-' + attempt});
       if (!session.livemode || session.amount_total !== 399 || session.currency !== 'usd' || !session.url)
@@ -105,6 +112,13 @@ export async function POST(request: NextRequest) {
         if (typeof value === 'string' && value.trim()) trackingMetadata[key] = value.trim().slice(0, 128);
       }
     }
+    // Add first-touch and last-touch src for attribution
+    const firstTouch = sanitizeFirstTouch(analytics?.firstTouch);
+    if (firstTouch?.src) trackingMetadata.src_first = firstTouch.src.slice(0, 128);
+    if (attribution?.src) trackingMetadata.src_last = attribution.src.slice(0, 128);
+    // Partner code is extracted from src=partner_<handle> or stored promo
+    const partnerMatch = (firstTouch?.src || attribution?.src || '').match(/^partner_([a-z0-9_-]+)$/i);
+    if (partnerMatch) trackingMetadata.partner = partnerMatch[1].slice(0, 64);
     const successParams = new URLSearchParams({ success: 'true', plan });
     const cancelParams = new URLSearchParams({ canceled: 'true', plan });
 
