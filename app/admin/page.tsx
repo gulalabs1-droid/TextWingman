@@ -147,7 +147,8 @@ export default function AdminOverviewPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <a href="/api/admin/export-users" className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white/40 text-xs hover:bg-white/[0.08] hover:text-white/70 transition">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- authenticated CSV download */}
+          <a download href="/api/admin/export-users" className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white/40 text-xs hover:bg-white/[0.08] hover:text-white/70 transition">
             <Download className="h-3.5 w-3.5" /> Export CSV
           </a>
           <Link href="/admin/users" className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white/40 text-xs hover:bg-white/[0.08] hover:text-white/70 transition">

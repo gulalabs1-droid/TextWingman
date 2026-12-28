@@ -1,5 +1,6 @@
 'use client';
 
+import { takeDraft } from '@/lib/studio-transfer';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -79,6 +80,12 @@ function timeAgo(timestamp: number): string {
 export default function QuickReplyComposer({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (embedded && window.location.hash === '#studio') {
+      const draft = takeDraft();
+      if (draft) setMsg(draft);
+    }
+  }, [embedded]);
   const [source, setSource] = useState(embedded ? 'web' : 'shorts');
   const [uploading, setUploading] = useState(false);
   // The screenshot the current text was read from, kept so the person can check it.
