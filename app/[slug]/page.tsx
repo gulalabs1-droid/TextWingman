@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Check, ExternalLink, Send } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import MarketingShell from '@/components/MarketingShell';
+import InlineTryIt from '@/components/InlineTryIt';
 import { COMPARISON_PAGES, getComparisonBySlug } from '@/lib/comparison-pages';
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
-import { PLAN_PRICES } from '@/lib/pricing';
 import styles from '@/app/info.module.css';
 
 export async function generateStaticParams() {
@@ -61,6 +61,10 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
               </h1>
               <p className={styles.intro}>{page.intro}</p>
             </header>
+
+            <section className="mb-8">
+              <InlineTryIt source={`comparison_${page.slug}`} />
+            </section>
 
             <section className={styles.articleSection}>
               <h2>What Text Wingman Does</h2>
