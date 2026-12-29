@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Check, ExternalLink, Send } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import MarketingShell from '@/components/MarketingShell';
+import InlineTryIt from '@/components/InlineTryIt';
 import { COMPARISON_PAGES, getComparisonBySlug } from '@/lib/comparison-pages';
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
-import { PLAN_PRICES } from '@/lib/pricing';
 import styles from '@/app/info.module.css';
 
 export async function generateStaticParams() {
@@ -46,7 +46,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
       <main className={styles.main} id="page-content">
         <div className={`${styles.content} ${styles.narrow} ${styles.withMobileCta}`}>
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-          
+
           <nav className={styles.breadcrumb} aria-label="Breadcrumb">
             <Link href="/">Home</Link>
             <span>/</span>
@@ -61,6 +61,10 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
               </h1>
               <p className={styles.intro}>{page.intro}</p>
             </header>
+
+            <section className="mb-8">
+              <InlineTryIt source={`comparison_${page.slug}`} />
+            </section>
 
             <section className={styles.articleSection}>
               <h2>What Text Wingman Does</h2>
@@ -89,8 +93,8 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
             <section className={styles.articleSection}>
               <h2>About Our Comparison</h2>
               <p className="text-white/70 text-sm leading-relaxed">
-                This page describes Text Wingman and how it differs from {page.competitorName} based on publicly available information. 
-                We focus on verifiable general facts: whether a product is app-based or web-based, whether it uses keyboard permissions, 
+                This page describes Text Wingman and how it differs from {page.competitorName} based on publicly available information.
+                We focus on verifiable general facts: whether a product is app-based or web-based, whether it uses keyboard permissions,
                 and similar objective differences. We do not claim specific prices, ratings, or feature details about {page.competitorName} that may change. {page.competitorName} is a trademark of its respective owner. Text Wingman is a product of Gula Labs.
               </p>
             </section>
