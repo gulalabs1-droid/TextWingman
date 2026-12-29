@@ -225,12 +225,6 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       return;
     }
     text = validation.message;
-    if (freeResult && !isExample && replies.length) {
-      setLimitReached(true);
-      setReplyError('You\'ve used your free replies for now. Your first reply is still below.');
-      track('free_limit_reached', { source, from: 'intro_preview' });
-      return;
-    }
     generationInFlight.current = true;
     setGenerating(true);
     setReplyError('');

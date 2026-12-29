@@ -4,7 +4,7 @@ import { Check, ArrowLeft, ArrowUpRight, CheckCircle2, Sparkles, Target, Shield,
 import { ANNUAL_SAVINGS_DISPLAY, ANNUAL_SAVINGS_PERCENT, ANNUAL_MONTHLY_EQUIVALENT_DISPLAY, PLAN_PRICES, FIRST_MONTH_PROMO_CODE, FIRST_MONTH_PRICE_DISPLAY } from '@/lib/pricing';
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
 import { isPass7Available } from '@/lib/stripe';
-import { PricingClient } from './pricing-client';
+import { PricingClient, PassReceipt } from './pricing-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -226,7 +226,8 @@ function TrustBadges() {
   );
 }
 
-export default function PricingPage() {
+export default async function PricingPage({searchParams}:{searchParams:Promise<{pass?:string}>}) {
+  const returning = (await searchParams).pass === 'return';
   const pass7Available = isPass7Available();
   
   return (
@@ -259,12 +260,14 @@ export default function PricingPage() {
       <main className="relative z-10 container mx-auto px-4 py-6 sm:py-12">
         <div className="max-w-4xl mx-auto">
           {/* Server-rendered plan cards for initial HTML */}
+          {returning ? <Suspense fallback={null}><PassReceipt /></Suspense> : <>
           <NonProHeader />
           <div className="flex flex-col">
             <PlanCards pass7Available={pass7Available} />
           </div>
           <ComparisonTable pass7Available={pass7Available} />
           <TrustBadges />
+          </>}
         </div>
       </main>
     </div>

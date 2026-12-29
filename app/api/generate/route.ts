@@ -106,8 +106,8 @@ export async function POST(request: NextRequest) {
     // Randomize only on the server; both arms consume the same single intro claim.
     const previewCount = process.env.TW_PREVIEW_EXPERIMENT === 'on' && Math.random() < 0.5 ? 2 : 1;
     const pendingMetadata = { ...requestAnalytics.metadata, preview_count: previewCount };
-    const id = await reserveIntro(supabase, request, userId, pendingMetadata);
-    if (!id) {
+    const reservation = await reserveIntro(supabase, request, userId, pendingMetadata);
+    if (!reservation) {
       // Compute nextFreeAt for the 429 response
       let nextFreeAt: string | null = null;
       try {
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
         nextFreeAt,
       }, { status: 429 });
     }
-    const usageLog = { id };
+    const usageLog = reservation;
     let drafts;
     let replies;
     try {
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
       drafts = rankedReplies(options,message,context,goal);
       replies = drafts.slice(0,previewCount);
     } catch (error) {
-      await releaseIntro(supabase, request, userId);
+      await releaseIntro(supabase, reservation);
       throw error;
     }
 

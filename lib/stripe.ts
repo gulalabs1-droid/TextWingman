@@ -1,3 +1,4 @@
+import { SEVEN_PRICE } from './weekend-pass';
 import Stripe from 'stripe';
 import { PLAN_PRICES } from '@/lib/pricing';
 
@@ -20,7 +21,7 @@ export const PRICING = {
   },
   pass7: {
     price: PLAN_PRICES.pass7.amount,
-    priceId: process.env.STRIPE_PRICE_ID_PASS_7D || '',
+    priceId: SEVEN_PRICE,
   },
 };
 

@@ -10,7 +10,7 @@ import { enforceSecurityRateLimit } from '@/lib/security-rate-limit';
 import { guestCheckout } from '@/lib/guest-pass';
 import { randomUUID } from 'node:crypto';
 import { sanitizeAttribution, sanitizeFirstTouch, analyticsToken } from '@/lib/analytics-privacy';
-import { PASS_PRICE, PASS_DURATION, readPass } from '@/lib/weekend-pass';
+import { PASS_PRICE, PASS_DURATION, SEVEN_PRICE, SEVEN_DURATION, readPass } from '@/lib/weekend-pass';
 import { getUserTier, hasPro } from '@/lib/entitlements';
 import { FIRST_MONTH_PROMO_CODE } from '@/lib/pricing';
 
@@ -127,15 +127,16 @@ export async function POST(request: NextRequest) {
       .select('status,stripe_subscription_id,stripe_customer_id').eq('user_id', userId);
     if (billingError) throw billingError;
 
+    const seven = plan === 'pass7';
     const previous = user.app_metadata?.weekend_session;
     const conflict = (error: string) => NextResponse.json({ error }, { status: 409 });
     if (previous && Number(user.app_metadata.weekend_until) > Date.now()) {
       const { session, expires } = await readPass(previous, userId);
-      if (expires) return conflict('Your Weekend Pass is already active.');
-      if (session.status === 'open' && plan === 'weekend' && session.url) {
+      if (expires) return conflict('Your pass is already active.');
+      if (session.status === 'open' && session.metadata?.product === plan && session.url) {
         return NextResponse.json({ url: session.url });
       }
-      if (session.status === 'open' && plan !== 'weekend') {
+      if (session.status === 'open' && session.metadata?.product !== plan) {
         // Stripe rejects expiry if payment completed concurrently. Never proceed in that case.
         await stripe.checkout.sessions.expire(session.id);
       } else if (session.status !== 'expired' && session.status !== 'complete')
@@ -144,7 +145,7 @@ export async function POST(request: NextRequest) {
         return conflict('Your payment is processing. Please do not pay again.');
     }
 
-    if (plan === 'weekend') {
+    if (plan === 'weekend' || seven) {
       if (process.env.VERCEL_ENV !== 'production') return conflict('Pass checkout is only available on the live site.');
       const access = await getUserTier(userId, userEmail);
       if (hasPro(access.tier) || access.isAdmin) return conflict('You already have Pro access.');
@@ -155,68 +156,20 @@ export async function POST(request: NextRequest) {
       if (blocker) return conflict('Check your existing billing or open checkout before buying a pass.');
       const session = await stripe.checkout.sessions.create({
         mode: 'payment', payment_method_types: ['card'],
-        line_items: [{ price: PASS_PRICE, quantity: 1 }],
+        line_items: [{ price: seven ? SEVEN_PRICE : PASS_PRICE, quantity: 1 }],
         client_reference_id: userId, customer_email: userEmail,
-        metadata: { ...trackingMetadata, user_id: userId, product: 'weekend' },
+        metadata: { ...trackingMetadata, user_id: userId, product: plan },
         success_url: SITE_URL + '/pricing?pass=return',
-        cancel_url: SITE_URL + '/pricing?plan=weekend',
-      }, { idempotencyKey: 'weekend-' + userId + '-' + (previous || 'first') });
-      if (!session.livemode || session.amount_total !== 399 || session.currency !== 'usd' || !session.url)
-        throw new Error('Unexpected Weekend Pass checkout');
+        cancel_url: SITE_URL + '/pricing?plan=' + plan,
+      }, { idempotencyKey: plan + '-' + userId + '-' + (previous || 'first') });
+      if (!session.livemode || session.amount_total !== (seven ? 499 : 399) || session.currency !== 'usd' || !session.url)
+        throw new Error('Unexpected pass checkout');
       const { data, error } = await db.auth.admin.updateUserById(userId, {
-        app_metadata: { weekend_session: session.id, weekend_until: session.expires_at * 1000 + PASS_DURATION },
+        app_metadata: { weekend_session: session.id, weekend_until: session.expires_at * 1000 + (seven ? SEVEN_DURATION : PASS_DURATION) },
       });
       if (error || data.user?.app_metadata.weekend_session !== session.id)
         throw new Error('Could not attach Weekend Pass checkout');
       return NextResponse.json({ url: session.url });
-    }
-    
-    if (plan === 'pass7') {
-      const access = await getUserTier(userId, userEmail);
-      if (hasPro(access.tier) || access.isAdmin) return conflict('You already have Pro access.');
-      const blocker = await findCheckoutBlocker({
-        stripe, userId, email: userEmail, records: records || [],
-        knownPriceIds: new Set(Object.values(PRICING).map(value => value.priceId).filter(Boolean)),
-      });
-      if (blocker === 'existing_subscription') return conflict('You already have Pro. The 7-day pass is for new users.');
-      
-      const checkoutPlan = 'pass7' as CheckoutPlan;
-      const planConfig = PRICING.pass7;
-      
-      const candidate = (): CheckoutAttempt => {
-        const attemptId = randomUUID();
-        const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
-        const metadata = { user_id: userId, email: userEmail, checkout_guard_id: attemptId, plan: 'pass7', ...trackingMetadata, ...(promoCode ? { promo: promoCode } : {}) };
-        return {
-          user_id: userId,
-          attempt_id: attemptId,
-          plan: checkoutPlan,
-          stripe_session_id: null,
-          expires_at: new Date(expiresAt * 1000).toISOString(),
-          session_params: {
-            line_items: [{ price: planConfig.priceId, quantity: 1 }],
-            mode: 'payment',
-            expires_at: expiresAt,
-            success_url: `${SITE_URL}/app?${successParams.toString()}`,
-            cancel_url: `${SITE_URL}/pricing?plan=pass7`,
-            customer_email: userEmail || undefined,
-            client_reference_id: userId,
-            metadata,
-            payment_intent_data: { metadata },
-          },
-        };
-      };
-      
-      const result = await guardedCheckout({
-        stripe,
-        store: checkoutGuardStore(db),
-        userId,
-        plan: checkoutPlan,
-        candidate,
-        findBlocker: async () => null,
-      });
-      if ('url' in result) return NextResponse.json({ url: result.url });
-      return NextResponse.json({ error: 'Checkout is being prepared. Please try again shortly.' }, { status: 503 });
     }
     
     const checkoutPlan = plan as CheckoutPlan;

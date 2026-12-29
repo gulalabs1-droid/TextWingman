@@ -175,6 +175,7 @@ export async function POST(req: Request) {
     mode: 'strategy_chat',
     engine,
   });
+  let reservation: Awaited<ReturnType<typeof reserveIntro>> = null;
   let usageLogId: string | null = null;
 
   if (isPro) {
@@ -317,7 +318,8 @@ ${safety}`;
   const previewDb = isPro ? null : getSupabaseAdmin();
   if (!isPro) {
     if (!previewDb) return NextResponse.json({ error: 'Try again shortly.' }, { status: 503 });
-    usageLogId = await reserveIntro(previewDb, req, user?.id || null, requestAnalytics);
+    reservation = await reserveIntro(previewDb, req, user?.id || null, requestAnalytics);
+    usageLogId = reservation?.id ?? null;
     if (!usageLogId) return NextResponse.json(exhausted, { status: 429 });
   }
   // Separate coaching from the optional DRAFT block, verify drafts for Pro, and mark the usage row successful.
@@ -386,7 +388,7 @@ ${safety}`;
           }
           send(controller, { t: 'done', ...(await finalize(raw)) });
         } catch (error) {
-          if (previewDb) await releaseIntro(previewDb, req, user?.id || null);
+          if (previewDb && reservation) await releaseIntro(previewDb, reservation);
           console.error('Strategy chat stream failed:', error);
           send(controller, { t: 'error' });
         } finally {
@@ -403,7 +405,7 @@ ${safety}`;
   const result = await getOpenAI().chat.completions.create(params)
     .then(completion => finalize(completion.choices[0].message.content || ""))
     .catch(async error => {
-      if (previewDb) await releaseIntro(previewDb, req, user?.id || null);
+      if (previewDb && reservation) await releaseIntro(previewDb, reservation);
       throw error;
     });
 

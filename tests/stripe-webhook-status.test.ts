@@ -165,17 +165,7 @@ test('signed current-version subscription webhooks update stored access', async 
       method: 'POST', headers: { 'stripe-signature': pass7Signature }, body: pass7Payload,
     }));
     assert.equal(pass7Response.status, 200);
-    assert.equal(entitlementUpserts.length, 1);
-    assert.equal(entitlementUpserts[0]?.tier, 'pro');
-    assert.equal(entitlementUpserts[0]?.source, 'stripe');
-    assert.ok(entitlementUpserts[0]?.expires_at);
-    
-    const expiresAt = new Date(entitlementUpserts[0].expires_at as string);
-    const now = Date.now();
-    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-    assert.ok(expiresAt.getTime() > now);
-    assert.ok(expiresAt.getTime() <= now + sevenDaysMs + 60000);
-    
+    assert.equal(entitlementUpserts.length, 0, 'an unverified event cannot confer paid access');
     globalThis.fetch = originalFetchForPass7;
     checkoutSessions.listLineItems = originalListLineItems;
   } finally {

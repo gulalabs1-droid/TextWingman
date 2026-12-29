@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getUserTier, ensureAdminAccess, hasPro } from '@/lib/entitlements';
-import { introUsed, getUsageStats } from '@/lib/intro-use';
+import { getUsageStats } from '@/lib/intro-use';
 import { FREE_REPLY_LIMIT, freeLimitReached, remainingFreeUses, nextFreeAt } from '@/lib/usage-limits';
 
 let supabase: SupabaseClient | null = null;

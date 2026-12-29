@@ -36,7 +36,7 @@ export default async function OGImage() {
             TEXT BETTER.
           </div>
           <div style={{ display: 'flex', marginTop: '28px', fontSize: '30px', lineHeight: 1.35, color: BRAND.sage, maxWidth: '860px' }}>
-            Paste their text or drop a screenshot. Get one free reply you can edit.
+            Paste their text or drop a screenshot. Get 3 free replies per 24 hours you can edit.
           </div>
         </div>
 

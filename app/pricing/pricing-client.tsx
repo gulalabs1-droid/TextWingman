@@ -42,6 +42,12 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
       if (authError && authError.name !== 'AuthSessionMissingError') throw authError;
       setUser(user ? { email: user.email || '', id: user.id } : null);
       
+      const plan = params.get('plan') as PlanType | null;
+      if (!user && params.get('start') === '1' && plan && ['monthly','annual','pass7','weekend'].includes(plan) && !autoCheckoutRef.current) {
+        autoCheckoutRef.current = true;
+        void handleCheckout(plan, params.get('promo'), false);
+        return;
+      }
       if (user) {
         const claim = params.get('pass') === 'claim';
         if (claim) {
@@ -55,6 +61,17 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
         const data = await res.json();
         if (typeof data.isPro !== 'boolean') throw new Error('Invalid plan response');
         setIsPro(data.isPro);
+        if (data.isPro && params.get('pass') === 'return') {
+          setCheckingAuth(false);
+          return;
+        }
+        if (data.isPro && params.get('start') === '1') {
+          window.location.replace('/app');
+          return;
+        }
+        if (!data.isPro && params.get('pass') === 'return') {
+          toast({ title: 'Checking payment', description: 'Refresh to check again. Do not pay twice.' });
+        }
         
         // Auto-checkout if start=1 and plan specified
         const startAuto = params.get('start') === '1';
@@ -64,7 +81,7 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
         if (startAuto && autoPlan && validPlans.includes(autoPlan) && !autoCheckoutRef.current && !data.isPro) {
           autoCheckoutRef.current = true;
           window.history.replaceState({}, '', window.location.pathname);
-          void handleCheckout(autoPlan, autoPromo);
+          void handleCheckout(autoPlan, autoPromo, true);
         }
       }
       
@@ -73,14 +90,14 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
     checkAuth().catch(() => {
       setCheckingAuth(false);
     });
-  }, []);
+  }, [searchParams]);
 
-  const handleCheckout = async (plan: PlanType, promo?: string | null) => {
+  const handleCheckout = async (plan: PlanType, promo?: string | null, authenticated = Boolean(user)) => {
     const attribution = captureAttribution();
     const source = typeof attribution.utm_source === 'string' ? attribution.utm_source : 'direct';
-    const guest = guestEnabled && plan === 'weekend' && !user;
+    const guest = guestEnabled && plan === 'weekend' && !authenticated;
     
-    if (!user && !guest) {
+    if (!authenticated && !guest) {
       track('signup_cta_clicked', { from: 'pricing', plan, source });
       const pricingParams = new URLSearchParams();
       pricingParams.set('plan', plan);
@@ -155,4 +172,40 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
       Sign Up
     </Link>
   );
+}
+
+export function PassReceipt() {
+  const params = useSearchParams();
+  const [replies, setReplies] = useState<string[]>([]);
+  const [status, setStatus] = useState('Verifying your payment. Please do not pay again.');
+  const [active, setActive] = useState(false);
+  const returning = params.get('pass') === 'return';
+  useEffect(() => {
+    if (!returning) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    async function verify() {
+      for (let i=0; i<4; i++) {
+        const usage = await fetch('/api/usage', {cache:'no-store', signal});
+        const access = usage.ok && await usage.json();
+        if (access?.isPro && access.passExpires) {
+          setStatus('Pro is active until ' + new Date(access.passExpires).toLocaleString() + '. No renewal.');
+          setActive(true);
+          const result = await fetch('/api/pass/replies', {method:'POST', signal});
+          if (result.ok) setReplies((await result.json()).replies.map((r:{text:string})=>r.text));
+          return;
+        }
+        await new Promise(resolve=>setTimeout(resolve,1500));
+      }
+      setStatus('Payment not verified yet. Refresh or sign in with the account used at checkout. Do not pay again.');
+    }
+    verify().catch(()=>{if (!signal.aborted) setStatus('Refresh to verify payment. Do not pay again.');});
+    return ()=>controller.abort();
+  },[returning]);
+  if (!returning) return null;
+  return <section className="mb-8 rounded-3xl border border-brand/30 p-6" aria-live="polite">
+    <h1 className="text-2xl font-bold">{status}</h1>
+    {replies.map((reply,i)=><p key={i} className="my-3 select-all rounded-xl bg-white/10 p-4">{reply}</p>)}
+    <Link className="inline-block py-4 font-bold text-brand" href={active?'/app':'/contact'}>{active?'Open Coach':'Contact support'}</Link>
+  </section>;
 }
