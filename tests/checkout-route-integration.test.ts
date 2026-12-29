@@ -29,6 +29,9 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     mode:'payment', status:'open', payment_status:'unpaid', amount_total:399, currency:'usd',
     client_reference_id:null, metadata:{product:'weekend', flow:'guest-v1'}, customer_details:{email:user.email},
     line_items:{has_more:false,data:[{price:{id:'price_1UlxEsHpik4qZqqS6Bzowc9Z'},quantity:1}]},payment_intent:intent};
+  const seven = {...guest,id:'cs_seven',amount_total:499,expires_at:charge.created+3600,client_reference_id:userId,
+    metadata:{product:'pass7',user_id:userId},payment_intent:{...intent,latest_charge:{...charge,amount_captured:499}},
+    line_items:{has_more:false,data:[{price:{id:'price_1Uqv8BHpik4qZqqSCwUZwXHt'},quantity:1}]}};
   const sessions = new Map<string, Session>();
   const requests = new Map<string, string>();
   const threads = new Map([['mine', userId], ['theirs', '00000000-0000-0000-0000-000000000002']]);
@@ -41,8 +44,12 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     try {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       if (testingPass) {
+        if (url.pathname === '/stripe/v1/checkout/sessions/cs_seven') return send(res,200,seven);
         if (url.pathname === '/stripe/v1/checkout/sessions' && req.method === 'POST') {
           const fields = new URLSearchParams(await readBody(req));
+          if (fields.get('metadata[product]')==='pass7' && fields.get('mode')==='payment' &&
+            fields.get('client_reference_id')===userId && fields.get('metadata[user_id]')===userId &&
+            fields.get('line_items[0][price]')===seven.line_items.data[0].price.id) return send(res,200,seven);
           if (fields.get('mode') !== 'payment' || fields.get('metadata[flow]') !== 'guest-v1' ||
               fields.get('line_items[0][price]') !== guest.line_items.data[0].price.id ||
               fields.get('payment_method_types[0]') !== 'card' ||
@@ -202,6 +209,20 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     charge.amount_refunded=399;
     assert.equal((await unlock()).status,403);
     assert.equal((await claim()).status,404);
+    user.app_metadata={};
+    for (const session of sessions.values()) session.status='expired';
+    const purchase=await checkout({plan:'pass7'});
+    assert.equal(purchase.status,200,await purchase.clone().text());
+    assert.equal((await unlock()).status,403);
+    seven.status='complete';
+    seven.payment_status='paid';
+    const end=new Date((charge.created+604800)*1000).toISOString();
+    assert.equal((await usage()).passExpires,end);
+    assert.equal((await usage()).passExpires,end);
+    assert.deepEqual(await (await unlock()).json(),{replies:drafts});
+    assert.equal((await checkout({plan:'pass7'})).status,409);
+    seven.payment_intent.latest_charge.amount_refunded=499;
+    assert.equal((await unlock()).status,403);
     user.app_metadata={};
     testingPass=false;
     failGuard = true;

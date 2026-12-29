@@ -1,5 +1,6 @@
 'use client';
 
+import { takeDraft } from '@/lib/studio-transfer';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -21,12 +22,22 @@ import {
 } from '@/lib/reply-learning';
 import { SOCIAL_LINKS } from '@/lib/site';
 import { useToast } from '@/components/ui/use-toast';
-import { MAX_SCREENSHOT_BYTES, dataUrlBytes, validateMessage, validateScreenshot, validateScreenshotSource, validateQuickReplies } from '@/lib/quick-reply';
+import { MAX_SCREENSHOT_BYTES, dataUrlBytes, validateMessage, validateScreenshot, validateScreenshotSource, validateQuickReplies, validatePreview } from '@/lib/quick-reply';
 import { compressImage } from '@/lib/compress-image';
 import { ScreenshotViewer } from '@/components/ScreenshotViewer';
 import { FREE_REPLY_LIMIT } from '@/lib/usage-limits';
-import { validatePreview } from '@/lib/quick-reply';
+import { LimitUpgradeCard } from '@/components/LimitUpgradeCard';
 import homeStyles from '@/app/homepage.module.css';
+
+function formatTimeUntil(date: Date | null): string | null {
+  if (!date) return null;
+  const ms = date.getTime() - Date.now();
+  if (ms <= 0) return null;
+  const hours = Math.floor(ms / (1000 * 60 * 60));
+  const minutes = Math.ceil((ms % (1000 * 60 * 60)) / (1000 * 60));
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
 
 // Pre-written so examples are instant and never use a visitor's free generations.
 type ExampleReply = {
@@ -79,6 +90,12 @@ function timeAgo(timestamp: number): string {
 export default function QuickReplyComposer({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (embedded && window.location.hash === '#studio') {
+      const draft = takeDraft();
+      if (draft) setMsg(draft);
+    }
+  }, [embedded]);
   const [source, setSource] = useState(embedded ? 'web' : 'shorts');
   const [uploading, setUploading] = useState(false);
   // The screenshot the current text was read from, kept so the person can check it.
@@ -121,6 +138,8 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
     finally { setRetrying(false); }
   }
   const [passDismissed, setPassDismissed] = useState(false);
+  const [nextFreeAt, setNextFreeAt] = useState<Date | null>(null);
+  const [remainingTries, setRemainingTries] = useState<number | null>(null);
   const copiedTexts = useRef<Record<string, string>>({});
   const generationInFlight = useRef(false);
   const resultsRef = useRef<HTMLElement>(null);
@@ -206,12 +225,6 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       return;
     }
     text = validation.message;
-    if (freeResult && !isExample && replies.length) {
-      setLimitReached(true);
-      setReplyError('Your free preview is complete. Your first reply is still below.');
-      track('free_limit_reached', { source, from: 'intro_preview' });
-      return;
-    }
     generationInFlight.current = true;
     setGenerating(true);
     setReplyError('');
@@ -238,8 +251,17 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       });
       const data = await response.json();
       if (!response.ok) {
-        setLimitReached(response.status === 429);
-        if (response.status === 429) track('free_limit_reached', { source, from: 'social_inline' });
+        const isLimit = response.status === 429;
+        setLimitReached(isLimit);
+        if (isLimit) {
+          track('free_limit_reached', { source, from: 'social_inline' });
+          fetch('/api/usage')
+            .then(res => res.ok ? res.json() : null)
+            .then(usage => {
+              if (usage?.nextFreeAt) setNextFreeAt(new Date(usage.nextFreeAt));
+            })
+            .catch(() => {});
+        }
         throw new Error(data.message || data.error || 'Could not generate replies. Please try again.');
       }
       const generationId = createReplyGenerationId();
@@ -251,6 +273,15 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
       setPreviewId(data.previewId || '');
       setRetryError(false);
       setLocked(data.isPro === false ? data.locked ?? [] : []);
+      // Update remaining tries and show limit card if user has hit their free limit (remaining = 0)
+      if (data.isPro === false && data.usage) {
+        setRemainingTries(data.usage.remaining);
+        if (data.usage.nextFreeAt) setNextFreeAt(new Date(data.usage.nextFreeAt));
+        if (data.usage.remaining === 0) {
+          setLimitReached(true);
+          track('free_limit_reached', { source, from: 'at_limit_result' });
+        }
+      }
       if (data.isPro === false) track('paywall_viewed', { source, trigger: 'intro_preview', count: validReplies.length });
       track('reply_displayed', { source, count: validReplies.length, from: 'social_inline' });
       sendReplyLearningEvent({
@@ -529,15 +560,15 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                   const demo = context === 'family'
                     ? { label: 'Family check-in', text: 'Did I do something wrong? You never call anymore.', replies: {
                       shorter: 'No, Dad. Can I call now?', spicier: 'Still making those pancakes? I miss our Sundays.',
-                      softer: 'You didn’t do anything wrong. I’m sorry I’ve been quiet.' } }
+                      softer: "You didn't do anything wrong. I'm sorry I've been quiet." } }
                     : context === 'work'
                     ? { label: 'Work deadline', text: 'Could you get this done by noon?', replies: {
-                      shorter: 'I’ll check my schedule and get back to you.',
+                      shorter: "I'll check my schedule and get back to you.",
                       spicier: 'Which part do you need first?',
                       softer: 'I can send a draft by noon if that helps.' } }
                     : context === 'friend'
                       ? { label: 'Friend check-in', text: 'Today was a lot.', replies: {
-                        shorter: 'I’m here.', spicier: 'Want to talk or want a distraction?',
+                        shorter: "I'm here.", spicier: 'Want to talk or want a distraction?',
                         softer: 'That sounds rough. Want me to call?' } }
                       : exampleChips[0];
                   showExample(demo, 'instant_demo');
@@ -651,15 +682,30 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
           </div>
 
           <p className="mt-2.5 text-[11px] text-white/60 text-center">
-            No account or card to try · {FREE_REPLY_LIMIT} one-time preview · 3 options with Pro
+            No account or card to try · {FREE_REPLY_LIMIT} free tries a day · Unlock all 3 with Pro
           </p>
 
-          {replyError && (
+          {/* Remaining free tries indicator */}
+          {remainingTries !== null && !limitReached && (
+            <p className="mt-2 text-center text-[11px] text-white/50">
+              {remainingTries} of {FREE_REPLY_LIMIT} free {remainingTries === 1 ? 'try' : 'tries'} left today
+            </p>
+          )}
+          {remainingTries === 0 && !limitReached && (
+            <p className="mt-2 text-center text-[11px] text-white/50">
+              Next free try {formatTimeUntil(nextFreeAt) ? `in ${formatTimeUntil(nextFreeAt)}` : 'within 24 hours'}
+            </p>
+          )}
+
+          {limitReached ? (
+            <div className="mt-3">
+              <LimitUpgradeCard nextFreeAt={nextFreeAt} source={source} />
+            </div>
+          ) : replyError ? (
             <div role="alert" className="mt-3 rounded-xl border border-red-300/20 bg-red-300/5 p-3 text-sm text-red-100">
               <p>{replyError}</p>
-              {limitReached && <Link href="/pricing?plan=weekend" className="mt-2 inline-block font-bold underline">See plans from $3.99 · 72 hours, no renewal</Link>}
             </div>
-          )}
+          ) : null}
 
           {replies.length === 0 && !generating && (
           <button
@@ -694,7 +740,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
               </>
             ) : (
               <>
-                <p className="mb-1 text-xs font-bold uppercase tracking-widest text-emerald-300">{freeResult ? 'Your free preview is ready' : 'Your replies are ready'}</p>
+                <p className="mb-1 text-xs font-bold uppercase tracking-widest text-emerald-300">{freeResult ? 'Your free reply is ready' : 'Your replies are ready'}</p>
                 <h2 className="mb-3 text-xl font-bold">{freeResult ? 'Make it yours.' : 'Which one sounds like you?'}</h2>
               </>
             )}
@@ -716,7 +762,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                   </div>
                   {freeResult && !isExample && previewId && replies.length===1 && <>
                     <button type="button" onClick={alternative} disabled={retrying} className="min-h-11 text-sm font-bold text-[#d0a7ff] underline">{retrying ? 'Opening…' : reply.tone==='softer' ? 'Try a gentler, shorter version free' : 'Try again, warmer · Free'}</button>
-                    {retryError && <p role="status">Couldn’t open this preview. Keep this browser open and allow cookies.</p>}
+                    {retryError && <p role="status">Couldn&apos;t open this preview. Keep this browser open and allow cookies.</p>}
                   </>}
                   {freeResult && reply === replies[replies.length - 1] && !isExample && !passDismissed && !showProOffer && (
                     <aside className="mt-2 rounded-xl border border-brand/30 bg-brand/10 px-3 pt-3 text-sm text-white">
@@ -728,9 +774,9 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                           </span>
                         ))}
                       </div>
-                      <p className="mt-1 text-xs text-white/80">{previewId ? 'Unlock all three original replies in this browser within 24 hours.' : 'Get three options on new texts.'} 72 hours of Pro from payment. No renewal.</p>
+                      <p className="mt-1 text-xs text-white/80">{previewId ? 'Unlock all three original replies in this browser within 24 hours.' : 'Get three options on new texts.'} 7 days of Pro from payment. No renewal.</p>
                       <div className="flex flex-wrap items-center justify-between gap-x-3">
-                        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#d0a7ff] px-4 font-bold text-[#200932] hover:bg-[#ebd6ff]" href="/pricing?plan=weekend" onClick={() => track('upgrade_clicked', { source, from: copiedReply ? 'after_copy' : 'intro_preview', plan: 'weekend', count: replies.length })}>Get Weekend Pass · $3.99</Link>
+                        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#d0a7ff] px-4 font-bold text-[#200932] hover:bg-[#ebd6ff]" href="/pricing?plan=pass7" onClick={() => track('upgrade_clicked', { source, from: copiedReply ? 'after_copy' : 'intro_preview', plan: 'pass7', count: replies.length })}>Get 7-Day Pass · $4.99</Link>
                         <button type="button" className="min-h-11 text-white/80" onClick={() => setPassDismissed(true)}>Not now</button>
                       </div>
                     </aside>
@@ -746,7 +792,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
             )}
             {!isExample && (!freeResult || passDismissed) && <div className={`mt-4 rounded-2xl border border-brand/25 bg-brand/10 p-4 ${embedded ? homeStyles.composerSave : ''}`}>
               <h3 className="font-bold">Save this conversation for free.</h3>
-              <p className="mb-3 mt-1 text-xs leading-relaxed text-white/55">Keep your thread with a free account. Saving does not reset the preview.</p>
+              <p className="mb-3 mt-1 text-xs leading-relaxed text-white/55">Keep your thread with a free account. Saving does not reset your free uses.</p>
               <Link href={`/login?mode=signup&redirect=${encodeURIComponent('/app?restore=1')}`} onClick={() => { savePendingThread(); track('signup_cta_click', { source, from: 'social_inline_result', handoff: 'restore_thread' }); }} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-brand-ink hover:bg-brand-soft ${embedded ? homeStyles.composerSaveButton : ''}`}>
                 <BookmarkPlus className="h-4 w-4" /> Save this conversation free
               </Link>
@@ -774,11 +820,11 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 <h3 className="text-sm font-bold text-white">They replied. Keep the streak going.</h3>
                 <p className="mt-1 text-xs leading-relaxed text-white/60">Pro gives unlimited replies and Deep Analysis for uploaded conversations.</p>
                 <Link
-                  href="/pricing?plan=weekend"
+                  href="/pricing?plan=pass7"
                   onClick={() => track('upgrade_clicked', { source, from: 'outcome_win' })}
                   className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-brand-ink hover:bg-brand-soft"
                 >
-                  Weekend Pass · $3.99 once · 72 hours <ArrowRight className="h-4 w-4" />
+                  7-Day Pass · $4.99 once · 7 days <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             )}

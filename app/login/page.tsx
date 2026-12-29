@@ -191,14 +191,16 @@ export default function LoginPage() {
     goToStep('password')
   }
 
-  const restoringPass = selectedPlan === 'weekend' && redirectUrl === '/pricing?pass=claim'
-  const heading = restoringPass && step === 'email' ? 'Access your Weekend Pass' : step === 'code' || step === 'signup-confirmation'
+  const isCheckoutFlow = redirectUrl && selectedPlan && !isReplySaveFlow
+  const restoringPass = (selectedPlan === 'weekend' || selectedPlan === 'pass7') && redirectUrl === '/pricing?pass=claim'
+
+  const heading = restoringPass && step === 'email' ? 'Access your 7-Day Pass' : step === 'code' || step === 'signup-confirmation'
     ? 'Check your email'
     : step === 'password'
-      ? mode === 'signin' ? 'Welcome back' : isReplySaveFlow ? 'Save your thread' : 'Create your free account'
+      ? mode === 'signin' ? 'Welcome back' : isReplySaveFlow ? 'Save your thread' : isCheckoutFlow ? 'One quick step: create your account' : 'Create your free account'
       : mode === 'signin'
         ? 'Welcome back'
-        : isReplySaveFlow ? 'Save your thread' : 'Create your free account'
+        : isReplySaveFlow ? 'Save your thread' : isCheckoutFlow ? 'One quick step: create your account' : 'Create your free account'
 
   const subheading = restoringPass && step === 'email' ? 'Enter the email used at Stripe checkout. No password required.' : step === 'signup-confirmation'
     ? <>If this email can be used, we&apos;ll send a confirmation link to <span className="font-semibold text-white">{email.trim()}</span>. Open it to continue. If you already have an account, sign in instead.</>
@@ -207,12 +209,12 @@ export default function LoginPage() {
       ? <>We sent a code to <span className="font-semibold text-white">{email.trim()}</span>. Copy it and paste it here. Keep this page open.</>
       : <>We sent a link to <span className="font-semibold text-white">{email.trim()}</span>. Tap it to finish. You&apos;ll be signed in right away.</>
     : step === 'password'
-      ? mode === 'signin' ? 'Sign in to pick up where you left off.' : 'Confirm your email after signup, or use the email link below.'
+      ? mode === 'signin' ? 'Sign in to pick up where you left off.' : isCheckoutFlow ? 'Then you go straight to secure checkout. Your free replies and saved thread come with you.' : 'Confirm your email after signup, or use the email link below.'
       : mode === 'signin'
         ? `Enter your email and we will send you a sign-in ${EMAIL_CODE_ENABLED ? 'code' : 'link'}. No password needed.`
         : isReplySaveFlow
           ? 'Free account. Keep this reply and come back when they answer.'
-          : redirectUrl && selectedPlan ? 'Create an account to review your selected plan.' : 'Save your conversations and come back when they answer.'
+          : isCheckoutFlow ? 'Then you go straight to secure checkout. Your free replies and saved thread come with you.' : 'Save your conversations and come back when they answer.'
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#0e0c11] p-4 text-white">
@@ -225,7 +227,7 @@ export default function LoginPage() {
       <main className="relative w-full max-w-md space-y-5 rounded-3xl border border-[#bd8bff]/15 bg-[#19161e] p-6 shadow-2xl sm:p-8">
         {(step === 'email' || step === 'password') && redirectUrl && selectedPlan && (
           <p className="rounded-xl border border-[#bd8bff]/20 bg-[#bd8bff]/[0.07] p-3 text-center text-sm text-[#ebccff]">
-            {restoringPass ? 'Verify your email to restore access. You won’t be charged again.' : selectedPlan === 'weekend' ? 'Review your $3.99 Weekend Pass after sign-in. 72 hours from payment, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
+            {restoringPass ? "Verify your email to restore access. You won't be charged again." : selectedPlan === 'pass7' ? 'Review your 7-day pass after sign-in. One week of Pro, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
           </p>
         )}
 
@@ -304,7 +306,7 @@ export default function LoginPage() {
               </div>
             )}
             <button type="submit" disabled={isLoading} className={primaryButtonClass}>
-              {isLoading ? <><Loader2 className="h-4 w-4 animate-spin" /> {mode === 'signup' ? 'Creating account…' : 'Signing in…'}</> : <>{mode === 'signup' ? selectedPlan === 'weekend' ? 'Create account to review pass' : 'Create free account' : 'Sign in'} <ArrowUpRight className="h-4 w-4" /></>}
+              {isLoading ? <><Loader2 className="h-4 w-4 animate-spin" /> {mode === 'signup' ? 'Creating account…' : 'Signing in…'}</> : <>{mode === 'signup' ? selectedPlan === 'weekend' ? 'Create account to review pass' : selectedPlan === 'pass7' ? 'Create account to review pass' : 'Create free account' : 'Sign in'} <ArrowUpRight className="h-4 w-4" /></>}
             </button>
             <button type="button" onClick={() => goToStep('email')} className={`${linkButtonClass} w-full`}>{mode === 'signin' ? 'Use an email link instead' : 'Continue with an email link instead'}</button>
           </form>
@@ -335,7 +337,7 @@ export default function LoginPage() {
         )}
 
         {mode === 'signup' && (step === 'email' || step === 'password') && (
-          <p className="text-center text-xs text-white/45">Free plan: {FREE_REPLY_LIMIT} one-time preview · No card required for Free</p>
+          <p className="text-center text-xs text-white/45">Free plan: {FREE_REPLY_LIMIT} free replies a day · No card required for Free</p>
         )}
       </main>
 

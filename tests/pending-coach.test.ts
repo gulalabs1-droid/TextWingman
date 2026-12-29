@@ -35,6 +35,11 @@ test('a Weekend Pass choice survives the signup handoff without becoming a subsc
   assert.equal(resumePath('weekend'), '/app?resume=1&plan=weekend');
 });
 
+test('a 7-Day Pass choice survives the signup handoff without becoming a subscription', () => {
+  assert.equal(parsePendingCoach(saved({ plan: 'pass7' }), now)?.plan, 'pass7');
+  assert.equal(resumePath('pass7'), '/app?resume=1&plan=pass7');
+});
+
 test('unknown plans default to annual', () => {
   assert.equal(parsePendingCoach(saved({ plan: 'weekly' }), now)?.plan, 'annual');
 });

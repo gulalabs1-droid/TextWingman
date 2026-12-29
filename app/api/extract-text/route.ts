@@ -6,9 +6,16 @@ import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getClientIp } from '@/lib/request-identity';
 import { rateLimit, tooManyRequests } from '@/lib/api-guards';
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+let openaiClient: OpenAI | null = null;
+
+function getOpenAI(): OpenAI {
+  if (!openaiClient) {
+    openaiClient = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+  return openaiClient;
+}
 
 // Max image size: 4MB (base64 encoded)
 const MAX_IMAGE_SIZE = 4 * 1024 * 1024;
@@ -52,7 +59,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const completion = await openai.chat.completions.create(chatParams('vision', {
+    const completion = await getOpenAI().chat.completions.create(chatParams('vision', {
       messages: [
         {
           role: 'system',

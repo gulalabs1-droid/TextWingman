@@ -32,7 +32,7 @@ export function usePassStatus(userId?: string) {
 export function PassStatus({ status }: { status: ReturnType<typeof usePassStatus> }) {
   return <section role="status" className="rounded-2xl border border-brand/30 bg-brand/10 p-5 text-sm text-white">
     {status?.end ? <>
-      <h2 className="text-lg font-black text-brand">Weekend Pass</h2>
+      <h2 className="text-lg font-black text-brand">7-Day Pass</h2>
       <p className="my-2">Pro until <time dateTime={status.end}>{new Date(status.end).toLocaleString()}</time> (local time). No renewal.</p>
       <Link className="font-bold underline" href="/app">Open Coach</Link>
     </> : status?.failed ? 'Could not verify access. Refresh before purchasing.' : 'Checking access…'}

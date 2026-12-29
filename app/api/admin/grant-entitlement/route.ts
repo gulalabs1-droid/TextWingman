@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { isAdminEmail, validateAdminSecret } from '@/lib/isAdmin';
 import { grantEntitlement, revokeEntitlement, Tier, Source } from '@/lib/entitlements';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+let supabase: SupabaseClient | null = null;
+
+function getSupabase() {
+  if (!supabase) {
+    supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+  }
+  return supabase;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,7 +31,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Look up user by email
-    const { data: users, error: userError } = await supabase
+    const { data: users, error: userError } = await getSupabase()
       .from('profiles')
       .select('id, email')
       .eq('email', email)
@@ -80,7 +87,7 @@ export async function GET(request: NextRequest) {
     }
 
     // List all entitlements
-    const { data: entitlements, error } = await supabase
+    const { data: entitlements, error } = await getSupabase()
       .from('entitlements')
       .select(`
         id,

@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 
-const adminSupabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+let adminSupabase: SupabaseClient | null = null;
+
+function getAdminSupabase() {
+  if (!adminSupabase) {
+    adminSupabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+  }
+  return adminSupabase;
+}
 
 type StoredMessage = { role?: string; content?: string; text?: string; orchestration?: { winner?: { text?: string } | null } | null };
 
@@ -40,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     // Single thread fetch — return full messages
     if (threadId) {
-      const { data, error } = await adminSupabase
+      const { data, error } = await getAdminSupabase()
         .from('saved_threads')
         .select('id, name, context, platform, type, updated_at, messages')
         .eq('id', threadId)
@@ -53,7 +60,7 @@ export async function GET(request: NextRequest) {
 
     // List all threads — lightweight (no full messages)
     const typeFilter = searchParams.get('type');
-    let query = adminSupabase
+    let query = getAdminSupabase()
       .from('saved_threads')
       .select('id, name, context, platform, type, updated_at, messages')
       .eq('user_id', user.id);
@@ -101,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     // Update existing thread
     if (id) {
-      const { data, error } = await adminSupabase
+      const { data, error } = await getAdminSupabase()
         .from('saved_threads')
         .update({
           name,
@@ -121,7 +128,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create new thread
-    const { data, error } = await adminSupabase
+    const { data, error } = await getAdminSupabase()
       .from('saved_threads')
       .insert({
         user_id: user.id,
@@ -155,7 +162,7 @@ export async function DELETE(request: NextRequest) {
 
     // "Delete all chats" in Account: removes every saved chat for this person only.
     if (searchParams.get('all') === '1') {
-      const { error } = await adminSupabase
+      const { error } = await getAdminSupabase()
         .from('saved_threads')
         .delete()
         .eq('user_id', user.id);
@@ -167,7 +174,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Thread ID is required' }, { status: 400 });
     }
 
-    const { error } = await adminSupabase
+    const { error } = await getAdminSupabase()
       .from('saved_threads')
       .delete()
       .eq('id', id)

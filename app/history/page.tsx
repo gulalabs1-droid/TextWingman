@@ -8,7 +8,9 @@ import { useToast } from '@/components/ui/use-toast';
 import { createClient } from '@/lib/supabase/client';
 import AppNav from '@/components/AppNav';
 
-const supabase = createClient();
+function getSupabase() {
+  return createClient();
+}
 
 type SavedThread = {
   id: string;
@@ -48,7 +50,7 @@ export default function HistoryPage() {
     setError(false);
     try {
       // History belongs to an account, so check for one before asking for it.
-      const userRes = await supabase.auth.getUser();
+      const userRes = await getSupabase().auth.getUser();
       if (!userRes.data.user) {
         setSignedOut(true);
         setLoading(false);
@@ -64,7 +66,7 @@ export default function HistoryPage() {
       }
 
       if (userRes.data.user) {
-        const { data } = await supabase
+        const { data } = await getSupabase()
           .from('reply_history')
           .select('*')
           .eq('user_id', userRes.data.user.id)

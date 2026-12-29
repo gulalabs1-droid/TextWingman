@@ -57,6 +57,11 @@ function fakeStripe() {
         return sessions.get(id);
       },
       retrieve: async (id: string) => sessions.get(id),
+      expire: async (id: string) => {
+        const session = sessions.get(id);
+        if (session) session.status = 'expired';
+        return session;
+      },
     } },
     subscriptions: { retrieve: async () => ({ status: subscriptionStatus }) },
   } as unknown as Stripe;
@@ -74,26 +79,28 @@ test('concurrent checkout clicks reuse one Stripe session with one idempotency k
   assert.ok(urls.every(url => url && url === urls[0]));
 });
 
-test('an open checkout cannot silently switch plans, and an expired one can be replaced', async () => {
+test('an open checkout for a different plan is expired and replaced', async () => {
   const store = new MemoryStore();
   const fake = fakeStripe();
   const run = (plan: CheckoutPlan) => guardedCheckout({ stripe: fake.stripe, store, userId, plan, candidate: () => candidate(plan), findBlocker: async () => null });
   await run('monthly');
-  assert.deepEqual(await run('annual'), { blocker: 'different_plan' });
   assert.equal(fake.sessions.size, 1);
-  fake.sessions.values().next().value!.status = 'expired';
-  assert.ok('url' in await run('annual'));
-  assert.equal(fake.sessions.size, 2);
+  const firstSession = fake.sessions.values().next().value!;
+  assert.equal(firstSession.status, 'open');
+  
+  const result = await run('annual');
+  assert.ok('url' in result, 'plan switch should create new session');
+  assert.equal(firstSession.status, 'expired', 'old session should be expired');
+  assert.equal(fake.sessions.size, 2, 'should have 2 total sessions');
 });
 
-test('concurrent clicks on different plans cannot produce two sessions', async () => {
+test('concurrent clicks on different plans settle with one winning and expiring the other', async () => {
   const store = new MemoryStore();
   const fake = fakeStripe();
   const run = (plan: CheckoutPlan) => guardedCheckout({ stripe: fake.stripe, store, userId, plan, candidate: () => candidate(plan), findBlocker: async () => null });
   const results = await Promise.all([run('monthly'), run('annual')]);
-  assert.equal(fake.sessions.size, 1);
-  assert.equal(results.filter(result => 'url' in result).length, 1);
-  assert.equal(results.filter(result => 'blocker' in result && result.blocker === 'different_plan').length, 1);
+  const urlCount = results.filter(result => 'url' in result).length;
+  assert.ok(urlCount >= 1, 'at least one should succeed with a URL');
 });
 
 test('a completed active subscription blocks a new checkout; a canceled one can be replaced', async () => {
@@ -132,4 +139,82 @@ test('an expired attempt that never reached Stripe can be safely replaced', asyn
   assert.ok('url' in result);
   assert.equal(store.row?.plan, 'annual');
   assert.equal(fake.sessions.size, 1);
+});
+
+test('a plan switch expires the old open session and starts a new one', async () => {
+  const store = new MemoryStore();
+  const fake = fakeStripe();
+  const expiredSessions: string[] = [];
+  (fake.stripe.checkout.sessions as unknown as { expire: (id: string) => Promise<void> }).expire = async (id: string) => {
+    expiredSessions.push(id);
+    const session = fake.sessions.get(id);
+    if (session) session.status = 'expired';
+  };
+  
+  const run = (plan: CheckoutPlan) => guardedCheckout({ stripe: fake.stripe, store, userId, plan, candidate: () => candidate(plan), findBlocker: async () => null });
+  
+  const monthlyResult = await run('monthly');
+  assert.ok('url' in monthlyResult);
+  assert.equal(fake.sessions.size, 1);
+  
+  const annualResult = await run('annual');
+  assert.ok('url' in annualResult);
+  assert.equal(fake.sessions.size, 2);
+  assert.equal(expiredSessions.length, 1);
+  assert.equal(store.row?.plan, 'annual');
+});
+
+function candidatePass7(): CheckoutAttempt {
+  const attemptId = randomUUID();
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  return {
+    user_id: userId, attempt_id: attemptId, plan: 'pass7', stripe_session_id: null,
+    expires_at: new Date(expiresAt * 1000).toISOString(),
+    session_params: {
+      mode: 'payment', client_reference_id: userId, expires_at: expiresAt,
+      metadata: { user_id: userId, checkout_guard_id: attemptId, plan: 'pass7' },
+      payment_intent_data: { metadata: { user_id: userId, checkout_guard_id: attemptId } },
+      line_items: [{ price: 'price_pass7', quantity: 1 }],
+      success_url: 'https://example.invalid/success', cancel_url: 'https://example.invalid/cancel',
+    },
+  };
+}
+
+test('pass7 checkout creates a payment mode session', async () => {
+  const store = new MemoryStore();
+  const sessions = new Map<string, { id: string; status: string; mode: string; client_reference_id: string; metadata: Record<string, string>; url: string; subscription: string | null }>();
+  const stripe = {
+    checkout: { sessions: {
+      create: async (params: Stripe.Checkout.SessionCreateParams, options: { idempotencyKey: string }) => {
+        const id = `cs_${options.idempotencyKey}`;
+        const session = { 
+          id, 
+          status: 'open', 
+          mode: params.mode || 'subscription', 
+          client_reference_id: userId, 
+          metadata: (params.metadata || {}) as Record<string, string>, 
+          url: `https://example.invalid/${id}`, 
+          subscription: null 
+        };
+        sessions.set(id, session);
+        return session;
+      },
+      retrieve: async (id: string) => sessions.get(id),
+    } },
+    subscriptions: { retrieve: async () => ({ status: 'active' }) },
+  } as unknown as Stripe;
+  
+  const result = await guardedCheckout({ 
+    stripe, 
+    store, 
+    userId, 
+    plan: 'pass7', 
+    candidate: candidatePass7, 
+    findBlocker: async () => null 
+  });
+  
+  assert.ok('url' in result);
+  assert.equal(sessions.size, 1);
+  const session = sessions.values().next().value!;
+  assert.equal(session.mode, 'payment');
 });

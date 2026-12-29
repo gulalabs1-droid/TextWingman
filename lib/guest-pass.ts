@@ -8,9 +8,9 @@ export function guestCheckout(site: string, attribution: Record<string,string>):
     mode: 'payment', payment_method_types: ['card'],
     line_items: [{price: PASS_PRICE, quantity: 1}],
     metadata: {...attribution, product: 'weekend', flow: 'guest-v1'},
-    custom_text: { submit: {message: 'Use an email you can open. Verify it after payment to access your pass. 72 hours from payment, no renewal.'} },
+    custom_text: { submit: {message: 'Use an email you can open. Verify it after payment to access your pass. 7 days from payment, no renewal.'} },
     success_url: site + '/pricing?pass=claim',
-    cancel_url: site + '/pricing?plan=weekend',
+    cancel_url: site + '/pricing?plan=pass7',
   };
 }
 

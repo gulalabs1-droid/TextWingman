@@ -10,24 +10,38 @@ export type ChangelogEntry = {
 // Add new entries at the TOP of this array (newest first)
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '5.3.0',
+    date: '2026-12-28',
+    title: '3 free tries a day, new pricing',
+    description: 'More free uses daily and updated pricing for passes and subscriptions.',
+    type: 'feature',
+    highlights: [
+      '3 free tries every 24 hours, shared between Quick Reply and Coach.',
+      'New 7-day pass for $4.99 — one week of Pro with no subscription.',
+      'Pro monthly $12.99/mo with launch code FIRSTMONTH for $6.49 first month.',
+      'Pro annual $99.99/year — best value for regular users.',
+      'Am I Cooked? and Dry Text Analyzer tools for free viral score cards.',
+    ],
+  },
+  {
     version: '5.2.0',
     date: '2026-12-20',
     title: 'Family replies and iPhone early access',
     description: 'Find the words for a family check-in or a first date.',
     type: 'improvement',
-    highlights: ['Choose Family in the web reply studio.', 'Watch three short films and join the iPhone list.', 'See the one-time Weekend Pass after your free reply.'],
+    highlights: ['Choose Family in the web reply studio.', 'Watch three short films and join the iPhone list.', 'See the 7-day pass after your free tries.'],
   },
   {
     version: '5.1.0',
     date: '2026-12-15',
-    title: 'One free preview, then choose your plan',
-    description: 'The daily allowance has changed to one introductory use shared by Quick Reply and Coach.',
+    title: 'Three free tries, then choose your plan',
+    description: 'The daily allowance is now three uses per rolling 24 hours shared by Quick Reply and Coach.',
     type: 'feature',
     highlights: [
-      'Try one editable reply or one Coach message. Examples do not use your preview.',
-      'Saving a conversation is still free. Creating an account does not refill the preview.',
-      'Get three options on new reply generations and continued coaching with the $3.99 Weekend Pass or a Pro subscription.',
-      'The pass lasts 72 hours from payment and never renews. Existing paid plans are unchanged.',
+      'Try three editable replies or Coach messages per day. Examples do not use your free tries.',
+      'Saving a conversation is still free. Creating an account does not refill the tries.',
+      'Get three options on new reply generations and continued coaching with the 7-day pass or a Pro subscription.',
+      'The pass lasts 7 days from payment and never renews. Existing paid plans are unchanged.',
     ],
   },
   {
@@ -38,7 +52,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     type: 'feature',
     highlights: [
       'Instant takes the short path. Auto adapts to your message and plan. Thinking gives free users a lighter preview within their existing allowance.',
-      'Pro and Weekend Pass include extra draft review in Thinking and deeper screenshot analysis in Auto and Thinking.',
+      'Pro and 7-Day Pass include extra draft review in Thinking and deeper screenshot analysis in Auto and Thinking.',
       'Coach looks for repeated suggestions and considers the conversation and your past choices when available.',
       'Copying is not sending. Only you can tell Coach whether you sent a reply and heard back.',
     ],
@@ -58,11 +72,11 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '4.12.0',
     date: '2026-12-12',
-    title: 'Pro for 72 hours. No subscription.',
-    description: 'Need help with a few conversations, not another monthly bill? Start a Weekend Pass any day for $3.99.',
+    title: 'Pro for 7 days. No subscription.',
+    description: 'Need help with a few conversations, not another monthly bill? Start a 7-day pass any day for $4.99.',
     type: 'feature',
     highlights: [
-      'Your 72 hours start at payment. When the pass ends, you return to Free without another charge.',
+      'Your 7 days start at payment. When the pass ends, you return to Free without another charge.',
       'Choose the pass in Coach or on the pricing page. Review your choice before paying.',
       'See when your pass ends in Coach, Profile and Billing, in your local time.',
       'Free still includes three uses per rolling 24 hours, shared between replies and Coach.',

@@ -9,7 +9,8 @@ import { goalFor, goals, opening, rankedReplies } from '@/lib/preview-choice';
 import { seal, lifetime, previewCookie } from '@/lib/preview-envelope';
 import { randomUUID } from 'node:crypto';
 import { rateLimit, tooManyRequests } from '@/lib/api-guards';
-import { reserveIntro, releaseIntro, exhausted } from '@/lib/intro-use';
+import { reserveIntro, releaseIntro, getUsageStats } from '@/lib/intro-use';
+import { FREE_REPLY_LIMIT, nextFreeAt as computeNextFreeAt } from '@/lib/usage-limits';
 
 // Use service role key to bypass RLS for usage tracking
 function getSupabaseAdmin() {
@@ -105,9 +106,22 @@ export async function POST(request: NextRequest) {
     // Randomize only on the server; both arms consume the same single intro claim.
     const previewCount = process.env.TW_PREVIEW_EXPERIMENT === 'on' && Math.random() < 0.5 ? 2 : 1;
     const pendingMetadata = { ...requestAnalytics.metadata, preview_count: previewCount };
-    const id = await reserveIntro(supabase, request, userId, pendingMetadata);
-    if (!id) return NextResponse.json(exhausted, { status: 429 });
-    const usageLog = { id };
+    const reservation = await reserveIntro(supabase, request, userId, pendingMetadata);
+    if (!reservation) {
+      // Compute nextFreeAt for the 429 response
+      let nextFreeAt: string | null = null;
+      try {
+        const stats = await getUsageStats(supabase, request, userId);
+        const nextAt = computeNextFreeAt(stats.oldestAt);
+        nextFreeAt = nextAt?.toISOString() ?? null;
+      } catch {}
+      return NextResponse.json({
+        error: 'Usage limit reached',
+        message: `You've used today's ${FREE_REPLY_LIMIT} free tries.`,
+        nextFreeAt,
+      }, { status: 429 });
+    }
+    const usageLog = reservation;
     let drafts;
     let replies;
     try {
@@ -117,7 +131,7 @@ export async function POST(request: NextRequest) {
       drafts = rankedReplies(options,message,context,goal);
       replies = drafts.slice(0,previewCount);
     } catch (error) {
-      await releaseIntro(supabase, request, userId);
+      await releaseIntro(supabase, reservation);
       throw error;
     }
 
@@ -154,7 +168,17 @@ export async function POST(request: NextRequest) {
     const secret = process.env.SUPABASE_SERVICE_ROLE_KEY!;
     const cookie = seal({id:idToken,owner:userId,drafts,count:previewCount,until:Date.now()+lifetime*1000}, secret);
     const locked = drafts.slice(previewCount).map(({tone,text})=>({tone,opening:opening(text)}));
-    const response = NextResponse.json({ replies, locked, isPro:false, previewId:cookie ? idToken : null });
+    
+    // Get current usage stats to tell client if they've hit the limit
+    let usageInfo: { used: number; remaining: number; nextFreeAt: string | null } | undefined;
+    try {
+      const stats = await getUsageStats(supabase, request, userId);
+      const remaining = Math.max(0, FREE_REPLY_LIMIT - stats.count);
+      const nextAt = computeNextFreeAt(stats.oldestAt);
+      usageInfo = { used: stats.count, remaining, nextFreeAt: nextAt?.toISOString() ?? null };
+    } catch {}
+    
+    const response = NextResponse.json({ replies, locked, isPro:false, previewId:cookie ? idToken : null, usage: usageInfo });
     if (cookie) response.cookies.set(previewCookie,cookie,{httpOnly:true,secure:true,sameSite:'lax',path:'/api/pass',maxAge:lifetime});
     else response.cookies.set(previewCookie,'',{path:'/api/pass',maxAge:0});
     return response;

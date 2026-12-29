@@ -63,7 +63,12 @@ const CLIENT_EVENTS = new Set([
   'guide_cta_click', 'home_film_play', 'home_film_end', 'iphone_waitlist_joined',
   'auth_code_sent', 'auth_code_failed', 'onboarding_started',
   'onboarding_completed', 'first_run_start', 'screenshot_selected',
-  'free_limit_reached', 'return_visit',
+  'free_limit_reached', 'return_visit', 'upgrade_clicked',
+  'cooked_sample_loaded', 'cooked_analyze_started', 'cooked_result_shown',
+  'cooked_error', 'cooked_fix_thread_clicked',
+  'dry_text_sample_loaded', 'dry_text_analyze_started', 'dry_text_result_shown',
+  'dry_text_error', 'dry_text_fix_thread_clicked',
+  'inline_try_submit',
 ]);
 
 const CLIENT_ONLY_OUTCOMES: Record<string, string> = {

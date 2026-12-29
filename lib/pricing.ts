@@ -18,7 +18,16 @@ export const PLAN_PRICES = {
     displayAmount: '$99.99',
     displayInterval: '/year',
   },
+  pass7: {
+    amount: 4.99,
+    interval: 'week',
+    displayAmount: '$4.99',
+    displayInterval: ' for 7 days',
+  },
 } as const;
+
+export const FIRST_MONTH_PROMO_CODE = 'FIRSTMONTH';
+export const FIRST_MONTH_PRICE_DISPLAY = '$6.49';
 
 const MONTHS_PER_YEAR = 12;
 

@@ -2,7 +2,7 @@ import type Stripe from 'stripe';
 import { subscriptionCanStillBill } from './account-deletion';
 import type { CheckoutBlocker } from './checkout-eligibility';
 
-export type CheckoutPlan = 'monthly' | 'weekly' | 'annual';
+export type CheckoutPlan = 'monthly' | 'weekly' | 'annual' | 'pass7';
 export type CheckoutAttempt = {
   user_id: string;
   attempt_id: string;
@@ -22,15 +22,34 @@ export type CheckoutGuardResult =
 
 function validAttempt(attempt: CheckoutAttempt, userId: string): boolean {
   const params = attempt.session_params;
-  return attempt.user_id === userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attempt.attempt_id) &&
-    ['monthly', 'weekly', 'annual'].includes(attempt.plan) && params?.mode === 'subscription' &&
+  const isPass7 = attempt.plan === 'pass7';
+  const isSubscription = ['monthly', 'weekly', 'annual'].includes(attempt.plan);
+  
+  const baseValid = attempt.user_id === userId && 
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attempt.attempt_id) &&
     params.client_reference_id === userId && params.metadata?.user_id === userId &&
     params.metadata?.checkout_guard_id === attempt.attempt_id &&
-    params.subscription_data?.metadata?.user_id === userId &&
-    params.subscription_data?.metadata?.checkout_guard_id === attempt.attempt_id &&
-    params.subscription_data?.trial_period_days === undefined && params.subscription_data?.trial_end === undefined &&
-    params.payment_method_collection !== 'if_required' && typeof params.expires_at === 'number' &&
-    Number.isFinite(params.expires_at) && Date.parse(attempt.expires_at) === params.expires_at * 1000;
+    typeof params.expires_at === 'number' && Number.isFinite(params.expires_at) &&
+    Date.parse(attempt.expires_at) === params.expires_at * 1000;
+  
+  if (!baseValid) return false;
+  
+  if (isPass7) {
+    return params.mode === 'payment' && 
+      params.payment_intent_data?.metadata?.user_id === userId &&
+      params.payment_intent_data?.metadata?.checkout_guard_id === attempt.attempt_id;
+  }
+  
+  if (isSubscription) {
+    return params.mode === 'subscription' &&
+      params.subscription_data?.metadata?.user_id === userId &&
+      params.subscription_data?.metadata?.checkout_guard_id === attempt.attempt_id &&
+      params.subscription_data?.trial_period_days === undefined && 
+      params.subscription_data?.trial_end === undefined &&
+      params.payment_method_collection !== 'if_required';
+  }
+  
+  return false;
 }
 
 /** Persist one request before contacting Stripe, and reuse it on every retry. */
@@ -47,8 +66,21 @@ export async function guardedCheckout(input: {
     if (!validAttempt(attempt, input.userId)) throw new Error('Invalid persisted checkout attempt');
     const blocker = await input.findBlocker(attempt.attempt_id);
     if (blocker) return { blocker };
+    
     if (!attempt.stripe_session_id && attempt.plan !== input.plan && Date.parse(attempt.expires_at) > Date.now()) {
-      return { blocker: 'different_plan' };
+      await input.store.replace(attempt, input.candidate());
+      continue;
+    }
+    
+    if (attempt.stripe_session_id && attempt.plan !== input.plan) {
+      try {
+        const existingSession = await input.stripe.checkout.sessions.retrieve(attempt.stripe_session_id);
+        if (existingSession.status === 'open') {
+          await input.stripe.checkout.sessions.expire(existingSession.id);
+        }
+      } catch {}
+      await input.store.replace(attempt, input.candidate());
+      continue;
     }
 
     let sessionId = attempt.stripe_session_id;
@@ -70,7 +102,8 @@ export async function guardedCheckout(input: {
       if (!await input.store.saveSession(attempt, sessionId)) return { blocker: 'retry' };
     }
     const session = await input.stripe.checkout.sessions.retrieve(sessionId);
-    if (session.mode !== 'subscription' || session.client_reference_id !== input.userId ||
+    const expectedMode = attempt.plan === 'pass7' ? 'payment' : 'subscription';
+    if (session.mode !== expectedMode || session.client_reference_id !== input.userId ||
         session.metadata?.checkout_guard_id !== attempt.attempt_id || session.metadata?.user_id !== input.userId) {
       throw new Error('Checkout session does not match its owner');
     }

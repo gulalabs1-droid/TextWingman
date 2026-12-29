@@ -18,7 +18,7 @@ export function PassSales() {
   }
   return <section className="rounded-2xl border border-brand/25 bg-brand/5 p-5 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="font-bold">Weekend Pass · Last 14 days</h2>
+      <h2 className="font-bold">7-Day Pass · Last 14 days</h2>
       <button className="rounded-xl bg-brand px-4 py-3 font-bold text-brand-ink" disabled={state === 'loading'} onClick={load}>
         {state === 'loading' ? 'Checking Stripe…' : 'Check Stripe sales'}
       </button>

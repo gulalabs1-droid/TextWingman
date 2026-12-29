@@ -19,7 +19,14 @@ import { parseCoachReply, visibleCoachText, type CoachStreamEvent } from '@/lib/
 import { reserveIntro, releaseIntro, exhausted } from '@/lib/intro-use';
 import { buildProfileBlock, loadCoachProfile } from '@/lib/coach-profile';
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+let openaiClient: OpenAI | null = null;
+
+function getOpenAI(): OpenAI {
+  if (!openaiClient) {
+    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return openaiClient;
+}
 
 function getSupabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -42,7 +49,7 @@ async function extractContext(
   relationshipContext: string
 ): Promise<ContextExtraction | null> {
   try {
-    const res = await openai.chat.completions.create(chatParams('reply', {
+    const res = await getOpenAI().chat.completions.create(chatParams('reply', {
       messages: [
         {
           role: "system",
@@ -79,7 +86,7 @@ async function verifyDrafts(
   strategyContext: string
 ): Promise<{ shorter?: string; spicier?: string; softer?: string }> {
   try {
-    const res = await openai.chat.completions.create(chatParams('reply', {
+    const res = await getOpenAI().chat.completions.create(chatParams('reply', {
       messages: [
         {
           role: "system",
@@ -168,6 +175,7 @@ export async function POST(req: Request) {
     mode: 'strategy_chat',
     engine,
   });
+  let reservation: Awaited<ReturnType<typeof reserveIntro>> = null;
   let usageLogId: string | null = null;
 
   if (isPro) {
@@ -310,7 +318,8 @@ ${safety}`;
   const previewDb = isPro ? null : getSupabaseAdmin();
   if (!isPro) {
     if (!previewDb) return NextResponse.json({ error: 'Try again shortly.' }, { status: 503 });
-    usageLogId = await reserveIntro(previewDb, req, user?.id || null, requestAnalytics);
+    reservation = await reserveIntro(previewDb, req, user?.id || null, requestAnalytics);
+    usageLogId = reservation?.id ?? null;
     if (!usageLogId) return NextResponse.json(exhausted, { status: 429 });
   }
   // Separate coaching from the optional DRAFT block, verify drafts for Pro, and mark the usage row successful.
@@ -366,7 +375,7 @@ ${safety}`;
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
         try {
-          const completion = await openai.chat.completions.create({ ...params, stream: true });
+          const completion = await getOpenAI().chat.completions.create({ ...params, stream: true });
           let raw = '';
           let shown = 0;
           for await (const chunk of completion) {
@@ -379,7 +388,7 @@ ${safety}`;
           }
           send(controller, { t: 'done', ...(await finalize(raw)) });
         } catch (error) {
-          if (previewDb) await releaseIntro(previewDb, req, user?.id || null);
+          if (previewDb && reservation) await releaseIntro(previewDb, reservation);
           console.error('Strategy chat stream failed:', error);
           send(controller, { t: 'error' });
         } finally {
@@ -393,10 +402,10 @@ ${safety}`;
     });
   }
 
-  const result = await openai.chat.completions.create(params)
+  const result = await getOpenAI().chat.completions.create(params)
     .then(completion => finalize(completion.choices[0].message.content || ""))
     .catch(async error => {
-      if (previewDb) await releaseIntro(previewDb, req, user?.id || null);
+      if (previewDb && reservation) await releaseIntro(previewDb, reservation);
       throw error;
     });
 

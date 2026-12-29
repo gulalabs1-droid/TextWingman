@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { planForStripePriceId, stripe } from '@/lib/stripe';
+import { planForStripePriceId, stripe, PRICING } from '@/lib/stripe';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
 import { subscriptionPeriodEnd } from '@/lib/stripe-subscription';
+
 
 let supabase: SupabaseClient | null = null;
 
@@ -54,23 +55,23 @@ export async function POST(request: NextRequest) {
         
         console.log('Checkout completed:', session.id);
         
+        // One-time access is checked against the captured charge on every Pro request.
+        // A replayed checkout event must never create or extend a subscription.
+        if (session.mode === 'payment') break;
+
         if (session.customer && session.subscription) {
-          // Get subscription details
           const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
           const priceId = subscription.items.data[0]?.price?.id;
           const periodEnd = subscriptionPeriodEnd(subscription);
           
-          // Never guess a plan when Stripe sends an unknown or legacy price.
           const planType = planForStripePriceId(priceId) || 'unknown';
           if (planType === 'unknown') {
             console.error('Unsupported Stripe price on checkout:', { sessionId: session.id, priceId });
           }
 
-          // Get user_id from client_reference_id (preferred) or metadata
           const userId = session.client_reference_id || session.metadata?.user_id;
 
           if (userId) {
-            // Upsert subscription - Stripe is the ONLY writer
             const { error } = await getSupabase()
               .from('subscriptions')
               .upsert({
