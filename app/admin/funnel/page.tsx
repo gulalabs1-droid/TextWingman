@@ -20,6 +20,7 @@ type Period = {
 };
 
 type FunnelData = {
+  billing: { verified: boolean };
   range: { days: number; since: string; generatedAt: string };
   period: Period;
   account: {
@@ -93,8 +94,13 @@ export default function FunnelPage() {
 
   const fetchData = async () => {
     setLoading(true);
+    const days = new URLSearchParams(window.location.search).get('days') === '7' ? 7 : 30;
     try {
-      const response = await fetch('/api/admin/funnel?days=30', { cache: 'no-store' });
+      const response = await fetch(`/api/admin/funnel?days=${days}`, { cache: 'no-store' });
+      if (response.status === 401) {
+        window.location.replace('/login?redirect=' + encodeURIComponent('/admin/funnel?days=' + days));
+        return;
+      }
       if (!response.ok) throw new Error('Failed to load funnel');
       setData(await response.json());
       setError('');
@@ -129,7 +135,13 @@ export default function FunnelPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Funnel</h1>
-          <p className="text-sm text-white/50">Canonical external acquisition and account conversion, last {data.range.days} days</p>
+          <p className="text-sm text-white/70">Last {data.range.days} days through {new Date(data.range.generatedAt).toLocaleString()}</p>
+          <nav aria-label="Reporting period" className="flex gap-2 my-3">
+            {[7,30].map(days => <a key={days} href={'?days=' + days} aria-current={days===data.range.days ? 'page' : undefined}
+              className="rounded-lg border px-4 py-3 aria-[current=page]:bg-purple-700">{days} days</a>)}
+          </nav>
+          <p className="text-sm text-white/70">Paid counts cover subscriptions only, not one-time passes.</p>
+          {!data.billing.verified && <p role="alert">Stripe unavailable. Do not rely on paid counts.</p>}
         </div>
         <Button variant="outline" size="sm" onClick={fetchData}><RefreshCw className="h-4 w-4 mr-1.5" />Refresh</Button>
       </div>
