@@ -194,7 +194,7 @@ export default function ProfilePage() {
   };
 
   const isPro = Boolean(pass?.end) || entitlement?.tier === 'pro' || entitlement?.tier === 'elite' || subscription?.status === 'active' || subscription?.status === 'trialing';
-  const planLabel = pass?.end ? 'Weekend Pass' : !pass || pass.failed ? 'Checking' : entitlement?.tier === 'elite' ? 'Owner' : entitlement?.tier === 'pro' ? 'Pro' : (subscription?.status === 'active' || subscription?.status === 'trialing') ? (subscription?.status === 'trialing' ? 'Trial' : 'Pro') : 'Free';
+  const planLabel = pass?.end ? '7-Day Pass' : !pass || pass.failed ? 'Checking' : entitlement?.tier === 'elite' ? 'Owner' : entitlement?.tier === 'pro' ? 'Pro' : (subscription?.status === 'active' || subscription?.status === 'trialing') ? (subscription?.status === 'trialing' ? 'Trial' : 'Pro') : 'Free';
   const planGradient = entitlement?.tier === 'elite' ? 'from-yellow-500 to-orange-500' : isPro ? 'from-emerald-500 to-cyan-500' : 'from-brand to-brand';
 
   if (loading) {
@@ -301,7 +301,7 @@ export default function ProfilePage() {
                   <div className="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(188, 115, 255,0.18)]"><Zap className="h-5 w-5 text-brand-ink" /></div>
                   <div><p className="text-brand font-black text-sm">Upgrade to Pro</p><p className="text-white/60 text-xs">Unlimited replies + strategy</p></div>
                 </div>
-                <span className="text-brand font-black text-sm">From $3.99 →</span>
+                <span className="text-brand font-black text-sm">From {PLAN_PRICES.pass7.displayAmount} →</span>
               </Link>
             )}
 

@@ -185,7 +185,7 @@ function ProUserView({ planType, passEnd }: { planType?: string; passEnd?: strin
           </li>
         </ul>
         <p className="text-white/30 text-xs mb-4">
-          Plan: <span className="text-[#d0a7ff] font-bold capitalize">{passEnd ? 'Weekend Pass' : planType || 'Pro'}</span>
+          Plan: <span className="text-[#d0a7ff] font-bold capitalize">{passEnd ? '7-Day Pass' : planType || 'Pro'}</span>
         </p>
         {passEnd && <p className="mb-4 text-sm text-white/80">Pro until {passEnd} (local time). No renewal. Then you return to Free.</p>}
         <Link href="/app" className="block w-full py-3.5 bg-[#d0a7ff] text-[#200932] font-black text-sm rounded-xl hover:bg-[#ebd6ff] transition-colors text-center">

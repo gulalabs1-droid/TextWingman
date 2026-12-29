@@ -681,7 +681,7 @@ function CoachDraftCards({
                         {!isPro && (
                           <button onClick={onUpgrade} className="flex w-full items-center gap-2 px-3 py-2 rounded-xl bg-brand/[0.06] border border-brand/15 hover:bg-brand/[0.10] transition-all mt-1 text-left">
                             <Shield className="h-3 w-3 text-brand shrink-0" />
-                            <span className="text-xs text-brand/60 flex-1">Unlock two more styles and continued coaching · $3.99 for 72 hours</span>
+                            <span className="text-xs text-brand/60 flex-1">Unlock two more styles and continued coaching · 7-day pass {PLAN_PRICES.pass7.displayAmount}</span>
                             <span className="text-xs text-brand/40">→</span>
                           </button>
                         )}
@@ -1895,7 +1895,7 @@ export default function AppPage() {
         </div>
 
         {/* Trial Banner - shows for invite/beta trial users */}
-        {passEnd && <Link href="/billing" className="block text-center text-xs text-brand py-2">Weekend Pass until {new Date(passEnd).toLocaleString()} · No renewal</Link>}
+        {passEnd && <Link href="/billing" className="block text-center text-xs text-brand py-2">7-Day Pass until {new Date(passEnd).toLocaleString()} · No renewal</Link>}
         {isPro && !passEnd && trialDaysLeft !== null && (
           <div className={`mb-4 p-4 rounded-2xl backdrop-blur border transition-all duration-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
             trialDaysLeft <= 1 

@@ -135,7 +135,7 @@ export function UpgradeSheet({ open, trigger = 'free_limit', initialPlan = 'week
           className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-base font-black text-brand-ink transition-colors hover:bg-brand-soft disabled:opacity-70"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-          {signedIn && plan === 'pass7' ? `Continue for ${PLAN_PRICES.pass7.displayAmount}` : signedIn && plan === 'weekend' ? 'Continue for $3.99' : signedIn ? `Continue with ${plan === 'annual' ? 'Annual' : 'Monthly'}` : 'Create account and continue'}
+          {signedIn && plan === 'pass7' ? `Continue for ${PLAN_PRICES.pass7.displayAmount}` : signedIn ? `Continue with ${plan === 'annual' ? 'Annual' : 'Monthly'}` : 'Create account and continue'}
         </button>
         <p className="mt-2 text-center text-[11px] text-sage/80">{plan === 'pass7' || plan === 'weekend' ? 'One payment · No subscription' : 'Renews automatically · Cancel anytime'} · Stripe Checkout</p>
 

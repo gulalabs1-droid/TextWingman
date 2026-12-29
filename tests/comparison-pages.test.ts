@@ -92,13 +92,14 @@ test('comparison page metaDescriptions are under 160 chars', () => {
 
 test('comparison pages reference correct pricing', () => {
   const pricingLib = source('lib/pricing.ts');
-  assert.doesNotMatch(source('lib/comparison-pages.ts'), /pass7|free tries a day|7-day pass/);
+  const comparisonPages = source('lib/comparison-pages.ts');
+  assert.match(comparisonPages, /pass7|free tries a day|7-day pass/);
   assert.match(pricingLib, /monthly[\s\S]*12\.99|12\.99[\s\S]*monthly/i);
 
   for (const page of COMPARISON_PAGES) {
     const content = page.whatWeDo.join(' ');
     if (content.includes('$')) {
-      assert.match(content, /\$3\.99|\$12\.99|\$99\.99|\$6\.49/);
+      assert.match(content, /\$4\.99|\$12\.99|\$99\.99|\$6\.49/);
     }
   }
 });

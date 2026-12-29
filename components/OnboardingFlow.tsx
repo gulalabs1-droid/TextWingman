@@ -240,7 +240,7 @@ export default function OnboardingFlow() {
             <section key="start" className="animate-in fade-in slide-in-from-bottom-3 duration-300">
               <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-black leading-tight outline-none">Start with a real text.</h1>
               <p className="mt-2 text-[15px] leading-relaxed text-white/60">
-                You get {FREE_REPLY_LIMIT} one-time preview. Pick how you want to bring in the conversation.
+                You get {FREE_REPLY_LIMIT} free tries a day. Pick how you want to bring in the conversation.
               </p>
               <div className="mt-6 space-y-2.5">
                 <button

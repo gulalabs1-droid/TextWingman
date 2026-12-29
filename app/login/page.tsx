@@ -192,9 +192,9 @@ export default function LoginPage() {
   }
 
   const isCheckoutFlow = redirectUrl && selectedPlan && !isReplySaveFlow
-  const restoringPass = selectedPlan === 'weekend' && redirectUrl === '/pricing?pass=claim'
+  const restoringPass = (selectedPlan === 'weekend' || selectedPlan === 'pass7') && redirectUrl === '/pricing?pass=claim'
 
-  const heading = restoringPass && step === 'email' ? 'Access your Weekend Pass' : step === 'code' || step === 'signup-confirmation'
+  const heading = restoringPass && step === 'email' ? 'Access your 7-Day Pass' : step === 'code' || step === 'signup-confirmation'
     ? 'Check your email'
     : step === 'password'
       ? mode === 'signin' ? 'Welcome back' : isReplySaveFlow ? 'Save your thread' : isCheckoutFlow ? 'One quick step: create your account' : 'Create your free account'
@@ -227,7 +227,7 @@ export default function LoginPage() {
       <main className="relative w-full max-w-md space-y-5 rounded-3xl border border-[#bd8bff]/15 bg-[#19161e] p-6 shadow-2xl sm:p-8">
         {(step === 'email' || step === 'password') && redirectUrl && selectedPlan && (
           <p className="rounded-xl border border-[#bd8bff]/20 bg-[#bd8bff]/[0.07] p-3 text-center text-sm text-[#ebccff]">
-            {restoringPass ? "Verify your email to restore access. You won't be charged again." : selectedPlan === 'weekend' ? 'Review your $3.99 Weekend Pass after sign-in. 72 hours from payment, no renewal.' : selectedPlan === 'pass7' ? 'Review your $4.99 7-day pass after sign-in. One week of Pro, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
+            {restoringPass ? "Verify your email to restore access. You won't be charged again." : selectedPlan === 'pass7' ? 'Review your 7-day pass after sign-in. One week of Pro, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
           </p>
         )}
 
