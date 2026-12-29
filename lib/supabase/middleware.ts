@@ -51,6 +51,12 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
+  if (!user && (pathname === '/admin' || pathname.startsWith('/admin/'))) {
+    const days = request.nextUrl.searchParams.get('days')
+    const range = pathname === '/admin/funnel' && (days === '7' || days === '30') ? '?days=' + days : ''
+    return redirectWithSession('/login?redirect=' + encodeURIComponent(pathname + range))
+  }
+
   // If not logged in and trying to access protected routes, redirect to /login
   if (!user && (pathname.startsWith('/dashboard') || pathname === '/onboarding')) {
     return redirectWithSession('/login')

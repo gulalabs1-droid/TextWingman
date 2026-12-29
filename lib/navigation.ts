@@ -34,7 +34,7 @@ export function confirmationDestination(
   const candidate = requested || (typeof stored === 'string' ? stored : null);
   const next = safeReturnPath(candidate, '/onboarding');
   const path = new URL(next, 'https://text-wingman.invalid').pathname;
-  if (isSavedThreadReturn(next) || path === '/pricing') return next;
+  if (path === '/admin/funnel' || isSavedThreadReturn(next) || path === '/pricing') return next;
   if (!onboardingComplete) return '/onboarding';
   if (path.startsWith('/invite/')) return next;
   return '/app';
