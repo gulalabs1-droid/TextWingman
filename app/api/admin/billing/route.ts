@@ -35,6 +35,37 @@ function inspectPrice(price: Stripe.Price | null, expectedAmount: number, expect
   };
 }
 
+// Only repair a single unambiguous cancellation. Never mutate Stripe or entitlements.
+export async function POST(request: Request) {
+  if (!(await requireAdmin()).isAdmin) return NextResponse.json({}, {status:401});
+  if (request.headers.get('origin') !== 'https://textwingman.app' ||
+      request.headers.get('x-reconcile') !== 'canceled-only' || process.env.VERCEL_ENV !== 'production')
+    return NextResponse.json({}, {status:403});
+  const result = (message: string) => NextResponse.json({message}, {headers:{'Cache-Control':'no-store'}});
+  const db = getAdminSupabase();
+  const {data, error} = await db.from('subscriptions')
+    .select('user_id,stripe_customer_id,stripe_subscription_id,status,is_beta_tester')
+    .in('status',['active','trialing']).limit(2);
+  if (error || data?.length !== 1) return result('No change: manual review required for multiple or missing records.');
+  const row = data[0];
+  if (!row.user_id || !row.stripe_customer_id || !row.stripe_subscription_id || row.is_beta_tester)
+    return result('No change: incomplete or beta record.');
+  try {
+    const sub = await stripe.subscriptions.retrieve(row.stripe_subscription_id);
+    if (!sub.livemode || sub.id !== row.stripe_subscription_id || sub.customer !== row.stripe_customer_id ||
+        sub.metadata.user_id !== row.user_id || sub.status !== 'canceled' || !sub.ended_at || sub.ended_at > Date.now()/1000)
+      return result('No change: Stripe did not confirm both ownership and an ended cancellation.');
+    const {data: updated,error: writeError} = await db.from('subscriptions').update({status:'canceled'})
+      .eq('user_id',row.user_id).eq('stripe_customer_id',sub.customer)
+      .eq('stripe_subscription_id',sub.id).eq('status',row.status).not('is_beta_tester','is',true)
+      .select('status');
+    if (writeError || updated?.length !== 1) return result('Update not confirmed. Refresh billing before retrying.');
+    return result('Verified cancellation synchronized. Stripe and separate entitlements were not changed.');
+  } catch {
+    return result('No confirmed update. Check the Stripe account and subscription reference.');
+  }
+}
+
 export async function GET() {
   const { isAdmin } = await requireAdmin();
   if (!isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
