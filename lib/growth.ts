@@ -548,6 +548,7 @@ export async function getGrowthCommandCenter(
     if (!current || row.metric_date > current.metric_date) latestMetricByKey.set(key, row);
   }
   const latestMetrics = [...latestMetricByKey.values()];
+  const viewsOnly = new Set(latestMetrics.filter(row => row.notes?.startsWith('[views only]')).map(row => keyFor(row.video_id,row.platform)));
   const socialTotals = latestMetrics.reduce((total, row) => ({
     views: (total.views || 0) + numberValue(row.views),
     profileVisits: (total.profileVisits || 0) + numberValue(row.profile_visits),
@@ -555,8 +556,8 @@ export async function getGrowthCommandCenter(
   }), { views: 0, profileVisits: 0, bioClicks: 0 });
   const socialTotalsWithAvailability = {
     views: importedMetrics.length ? socialTotals.views : null,
-    profileVisits: importedMetrics.length ? socialTotals.profileVisits : null,
-    bioClicks: importedMetrics.length ? socialTotals.bioClicks : null,
+    profileVisits: importedMetrics.length && !viewsOnly.size ? socialTotals.profileVisits : null,
+    bioClicks: importedMetrics.length && !viewsOnly.size ? socialTotals.bioClicks : null,
   };
 
   const registry = new Map<string, CreativeRegistryRow>();
@@ -658,8 +659,8 @@ export async function getGrowthCommandCenter(
         cta: creative.cta,
         status: creative.status,
         views: creative.metricRows ? creative.views : null,
-        profileVisits: creative.metricRows ? creative.profileVisits : null,
-        bioClicks: creative.metricRows ? creative.bioClicks : null,
+        profileVisits: creative.metricRows && !viewsOnly.has(keyFor(creative.videoId,creative.platform)) ? creative.profileVisits : null,
+        bioClicks: creative.metricRows && !viewsOnly.has(keyFor(creative.videoId,creative.platform)) ? creative.bioClicks : null,
         siteVisits: creative.siteVisitors.size,
         replies: creative.replies,
         signups,
@@ -790,7 +791,9 @@ export function sanitizeMetricPayload(input: Record<string, unknown>) {
     comments: numberValue(input.comments),
     shares: numberValue(input.shares),
     saves: numberValue(input.saves),
-    notes: stringValue(input.notes)?.slice(0, 1000) || null,
+    notes: [input.profile_visits,input.bio_clicks].every(value => value == null || value === '')
+      ? ('[views only] ' + (stringValue(input.notes) || '')).slice(0,1000)
+      : stringValue(input.notes)?.slice(0, 1000) || null,
   };
 }
 

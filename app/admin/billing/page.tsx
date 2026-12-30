@@ -58,6 +58,7 @@ export default function BillingPage() {
   const [data, setData] = useState<BillingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState('');
+  const [repair, setRepair] = useState('');
 
   const fetchData = async () => {
     setLoading(true);
@@ -153,6 +154,17 @@ export default function BillingPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
+            {!isDemoMode && data.stripeHealth.staleDatabaseSubs === 1 && data.stripeHealth.databaseActiveSubs === 1 &&
+              <button disabled={repair === 'Checking Stripe...'} className="mb-3 rounded-lg border border-white/30 p-3 text-sm" onClick={async () => {
+                setRepair('Checking Stripe...');
+                try {
+                  const res = await fetch('/api/admin/billing',{method:'POST',headers:{'x-reconcile':'canceled-only'}});
+                  if (!res.ok) throw new Error();
+                  setRepair((await res.json()).message);
+                  await fetchData();
+                } catch { setRepair('Could not verify. Refresh billing.'); }
+              }}>Sync only if Stripe confirms cancellation</button>}
+            {repair && <p role="status" className="mb-3 text-sm">{repair}</p>}
             {!data.stripeHealth.connected ? (
               <p className="text-amber-200/80 text-sm">Stripe could not be checked. Do not rely on the app-side subscription count until the connection is restored.</p>
             ) : (
