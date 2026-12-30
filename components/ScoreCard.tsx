@@ -298,6 +298,7 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
       </div>
       
       {notice && <p role="status" className="break-all text-sm text-white">{notice}</p>}
+
       <button
         onClick={copyLink}
         className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm text-white/50 transition-colors hover:text-white/70"
