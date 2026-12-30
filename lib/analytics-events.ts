@@ -66,8 +66,10 @@ const CLIENT_EVENTS = new Set([
   'free_limit_reached', 'return_visit', 'upgrade_clicked',
   'cooked_sample_loaded', 'cooked_analyze_started', 'cooked_result_shown',
   'cooked_error', 'cooked_fix_thread_clicked',
+  'cooked_card_downloaded', 'cooked_card_shared', 'cooked_link_copied',
   'dry_text_sample_loaded', 'dry_text_analyze_started', 'dry_text_result_shown',
   'dry_text_error', 'dry_text_fix_thread_clicked',
+  'dry_text_card_downloaded', 'dry_text_card_shared', 'dry_text_link_copied',
   'inline_try_submit',
 ]);
 

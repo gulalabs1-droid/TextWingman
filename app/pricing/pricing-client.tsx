@@ -86,6 +86,10 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
       setCheckingAuth(false);
     };
     checkAuth().catch(() => {
+      if (params.get('start') === '1' && !autoCheckoutRef.current) {
+        track('checkout_failed', { plan: params.get('plan'), reason: 'account_check_failed' });
+        toast({ title: 'Could not verify your account', description: 'Checkout did not start. Refresh to retry or contact support.', variant: 'destructive' });
+      }
       setCheckingAuth(false);
     });
   }, [searchParams]);

@@ -21,6 +21,10 @@ test('pass checkouts, sales and repeat buyers have distinct counts', () => {
     sources: [{ label: 'youtube', starts: 5, sales: 2 }] });
 });
 
+test('share link source survives checkout without campaign tags', () => {
+  const report = passSales([session('source',{metadata:{user_id:'one',product:'weekend',src:'cooked_share'}})], 'weekend');
+  assert.equal(report.sources[0].label, 'cooked_share');
+});
 test('missing payment details cannot look like no sales', () => {
   assert.throws(() => passSales([session('a', { payment_intent: 'pi_unexpanded' })], 'weekend'));
 });

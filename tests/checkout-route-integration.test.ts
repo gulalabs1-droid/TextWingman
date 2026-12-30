@@ -71,6 +71,7 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
         if (['/rest/v1/profiles','/rest/v1/entitlements','/rest/v1/subscriptions'].includes(url.pathname)) return send(res,200,null);
       }
       if (url.pathname === '/auth/v1/user') return send(res, 200, user);
+      if (url.pathname === '/rest/v1/usage_logs' && req.method === 'GET') return send(res,200,[]);
       if (url.pathname === '/rest/v1/rpc/take_security_rate_limit') return send(res, 200, [{ allowed: true, retry_after_seconds: 600 }]);
       if (url.pathname === '/rest/v1/subscriptions') return send(res, 200, []);
       if (url.pathname === '/rest/v1/saved_threads' && req.method === 'DELETE') {
@@ -213,14 +214,24 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     for (const session of sessions.values()) session.status='expired';
     const purchase=await checkout({plan:'pass7'});
     assert.equal(purchase.status,200,await purchase.clone().text());
+    assert.equal((await purchase.json()).url,seven.url);
+    assert.equal((await usage()).isPro,false);
     assert.equal((await unlock()).status,403);
     seven.status='complete';
+    assert.equal((await unlock()).status,403);
     seven.payment_status='paid';
+    assert.equal((await usage()).isPro,true);
     const end=new Date((charge.created+604800)*1000).toISOString();
     assert.equal((await usage()).passExpires,end);
     assert.equal((await usage()).passExpires,end);
     assert.deepEqual(await (await unlock()).json(),{replies:drafts});
     assert.equal((await checkout({plan:'pass7'})).status,409);
+    seven.payment_intent.latest_charge.disputed=true;
+    assert.equal((await unlock()).status,403);
+    seven.payment_intent.latest_charge.disputed=false;
+    seven.payment_intent.latest_charge.created-=604801;
+    assert.equal((await usage()).isPro,false);
+    seven.payment_intent.latest_charge.created+=604801;
     seven.payment_intent.latest_charge.amount_refunded=499;
     assert.equal((await unlock()).status,403);
     user.app_metadata={};

@@ -111,6 +111,7 @@ type GrowthData = {
     unknownSourcePageViews: number;
     missingSessionEvents: number;
     trackingErrors: number;
+    flowErrors: Array<{ event: string; count: number }>;
     lastEventReceived: string | null;
     queryTruncated: boolean;
     importedMetricRows: number;
@@ -126,6 +127,7 @@ type GrowthData = {
     stripeActiveSubs: number;
     appActiveSubs: number;
     staleAppRows: number | null;
+    unmatchedByStatus: Array<{ status: string; missingId: number; inactiveOrUnknown: number }>;
     stripeCanceledSubs: number;
     error: string | null;
     priceConfig: Record<string, { matchesApp: boolean }>;
@@ -317,6 +319,9 @@ export default function GrowthCommandCenterPage() {
       )}
       {actionError && <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}</div>}
       {!externalEventsFresh && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/[0.08] p-4 text-sm text-amber-100"><p className="font-bold">No fresh external activity recorded.</p><p className="mt-1 text-xs leading-relaxed text-amber-100/75">No external event has arrived in the last 48 hours. This can mean low traffic or a tracking problem, not proof that nobody visited. Verify the anonymous paste, generate and copy flow before increasing spend. Owner/admin QA is excluded from customer traffic.</p></div>}
+      {(data.billing.unmatchedByStatus ?? []).filter(row => row.missingId + row.inactiveOrUnknown > 0).map(row =>
+        <p key={row.status} className="text-sm text-amber-200">Local {row.status}: {row.missingId} without a Stripe subscription ID; {row.inactiveOrUnknown} with no matching active Stripe subscription. These records alone do not prove payment.</p>
+      )}
       {(!data.billing.connected || !data.billing.pricesVerified || (data.billing.staleAppRows ?? 0) > 0) && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] p-4 text-sm text-amber-100">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
@@ -368,7 +373,7 @@ export default function GrowthCommandCenterPage() {
           <HealthRow label="UTM coverage" value={data.measurement.pageViews ? `${Math.max(0, Math.round((1 - data.measurement.missingUtmPageViews / data.measurement.pageViews) * 1000) / 10)}%` : '--'} detail={`${data.measurement.missingUtmPageViews.toLocaleString()} of ${data.measurement.pageViews.toLocaleString()} page views have no source parameter.`} good={data.measurement.missingUtmPageViews === 0} />
           <HealthRow label="Unknown sources" value={displayNumber(data.measurement.unknownSourcePageViews)} detail="Direct/unknown traffic cannot be used to rank social creative." good={data.measurement.unknownSourcePageViews === 0} />
           <HealthRow label="Session IDs missing" value={displayNumber(data.measurement.missingSessionEvents)} detail="Session IDs are required for trustworthy landing-to-composer conversion." good={data.measurement.missingSessionEvents === 0} />
-          <HealthRow label="Recorded flow errors" value={displayNumber(data.measurement.trackingErrors)} detail="Reply, screenshot, or checkout errors that reached first-party analytics. Delivery failures are kept separate because they never reach the event table." good={data.measurement.trackingErrors === 0} />
+          <HealthRow label="Recorded flow errors" value={displayNumber(data.measurement.trackingErrors)} detail={(data.measurement.flowErrors ?? []).map(item => item.event.replace('_error','') + ': ' + item.count).join(' · ')} good={data.measurement.trackingErrors === 0} />
           <HealthRow label="Last external event received" value={displayDate(data.measurement.lastEventReceived)} detail={`${externalEventsFresh ? 'An external event arrived within 48 hours.' : 'No external event within 48 hours; check traffic and tracking separately.'} ${data.measurement.importedMetricRows} platform metric rows across ${data.measurement.importedMetricDays} dates.`} good={externalEventsFresh} />
         </div></section>
 

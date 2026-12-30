@@ -36,7 +36,7 @@ export default function LoginPage() {
   const supabase = createClient()
 
   const [mode, setMode] = useState<'signin' | 'signup'>(searchParams.get('mode') === 'signin' ? 'signin' : 'signup')
-  const [step, setStep] = useState<Step>(searchParams.get('error') === 'verification_failed' || searchParams.get('plan') === 'weekend' ? 'email' : 'password')
+  const [step, setStep] = useState<Step>(searchParams.get('error') === 'verification_failed' || ['weekend', 'pass7'].includes(searchParams.get('plan') || '') ? 'email' : 'password')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
@@ -227,7 +227,7 @@ export default function LoginPage() {
       <main className="relative w-full max-w-md space-y-5 rounded-3xl border border-[#bd8bff]/15 bg-[#19161e] p-6 shadow-2xl sm:p-8">
         {(step === 'email' || step === 'password') && redirectUrl && selectedPlan && (
           <p className="rounded-xl border border-[#bd8bff]/20 bg-[#bd8bff]/[0.07] p-3 text-center text-sm text-[#ebccff]">
-            {restoringPass ? "Verify your email to restore access. You won't be charged again." : selectedPlan === 'pass7' ? 'Review your 7-day pass after sign-in. One week of Pro, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
+            {restoringPass ? "Verify your email to restore access. You won't be charged again." : selectedPlan === 'pass7' ? 'Verify your email in this browser, then review $4.99 at checkout. Seven days of Pro, no renewal.' : isTrial ? <>New Pro trials are temporarily unavailable. Sign in to use the free plan or review paid plans; no payment starts automatically.</> : <>Sign in to review your <span className="font-bold capitalize">{selectedPlan}</span> Pro plan.</>}
           </p>
         )}
 
