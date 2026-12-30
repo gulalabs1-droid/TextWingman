@@ -467,6 +467,7 @@ export async function getCanonicalFunnel(
     previous7: windowSummary(externalProfiles, logs, successLogs, paidIds, d14, d7, resolvePerson),
   };
 
+  const { matchedSessionFunnel } = await import('./session-funnel');
   const externalPeriodLogs = logs.filter(log => log.created_at >= rangeSince);
   const periodSuccessLogs = successLogs.filter(log => log.created_at >= rangeSince);
   const periodProfiles = externalProfiles.filter(profile => profile.created_at >= rangeSince);
@@ -498,6 +499,7 @@ export async function getCanonicalFunnel(
     }));
 
   return {
+    matched: matchedSessionFunnel(externalPeriodLogs),
     range: { days, since: rangeSince, generatedAt: new Date().toISOString() },
     period: {
       ...period,

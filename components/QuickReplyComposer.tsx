@@ -575,7 +575,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 }}
                 className="min-h-10 text-xs font-semibold text-brand-soft underline-offset-4 hover:underline disabled:opacity-50"
               >
-                See an example
+                Try an example · No free uses spent
               </button>
             )}
           </div>
@@ -749,7 +749,7 @@ export default function QuickReplyComposer({ embedded = false }: { embedded?: bo
                 <div key={reply.replyId} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                   <div className="mb-2 flex items-center justify-between gap-3">
                     <p className="text-xs font-bold text-white/50">{replyLabels[reply.tone]}</p>
-                    <button onClick={() => void handleCopy(reply)} disabled={!(drafts[reply.replyId] ?? reply.text).trim()} aria-label={`Copy ${replyLabels[reply.tone].toLowerCase()} reply`} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-white/10 px-3 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-40">
+                    <button type="button" onClick={() => void handleCopy(reply)} disabled={!(drafts[reply.replyId] ?? reply.text).trim()} aria-label={`Copy ${replyLabels[reply.tone].toLowerCase()} reply`} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-bold text-brand-ink hover:brightness-110 disabled:opacity-40">
                       {copiedReply === reply.replyId ? <><Check className="h-3.5 w-3.5" /> Copied</> : <><Copy className="h-3.5 w-3.5" /> Copy</>}
                     </button>
                   </div>

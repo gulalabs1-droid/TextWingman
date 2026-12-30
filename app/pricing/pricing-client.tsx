@@ -69,9 +69,7 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
           window.location.replace('/app');
           return;
         }
-        if (!data.isPro && params.get('pass') === 'return') {
-          toast({ title: 'Checking payment', description: 'Refresh to check again. Do not pay twice.' });
-        }
+        if (params.get('pass') === 'return') return;
         
         // Auto-checkout if start=1 and plan specified
         const startAuto = params.get('start') === '1';
@@ -191,8 +189,13 @@ export function PassReceipt() {
         if (access?.isPro && access.passExpires) {
           setStatus('Pro is active until ' + new Date(access.passExpires).toLocaleString() + '. No renewal.');
           setActive(true);
-          const result = await fetch('/api/pass/replies', {method:'POST', signal});
-          if (result.ok) setReplies((await result.json()).replies.map((r:{text:string})=>r.text));
+          // A missing or expired preview does not undo verified access.
+          try {
+            const result = await fetch('/api/pass/replies', {method:'POST', signal});
+            if (result.ok) setReplies((await result.json()).replies.map((r:{text:string})=>r.text));
+          } catch {
+            if (!signal.aborted) setStatus(previous => previous + ' Drafts could not load. Open Coach or refresh to retry.');
+          }
           return;
         }
         await new Promise(resolve=>setTimeout(resolve,1500));

@@ -18,7 +18,14 @@ export function rankedReplies(input: unknown, message: string, context: string, 
   const order = safety.startsWith('BOUNDARY') || goal === 'distance'
     ? [0,2,1] : tender || safety || goal || context === 'family' ? [2,0,1] : [0,2,1];
   const stock = /\b(thanks? (?:you )?for reaching out|i appreciate you reaching out|thank you for sharing|hope this finds you well)\b/i;
-  const ranked = order.map(i=>options[i]).sort((a,b)=>Number(stock.test(a.text))-Number(stock.test(b.text)));
+  const penalty = (text: string) => {
+    if (stock.test(text)) return 3;
+    if (goal === 'distance' && /\?|\b(let['’]s|call me|meet up)\b/i.test(text)) return 2;
+    if (goal === 'time' && /\b(i['’]ll|i will) (call|text|reply|get back)\b/i.test(text)) return 2;
+    if (tender && !safety && !goal && /^(hey[ ,]+(dad|mom)[.! ]*)?(thanks|thank you|i hear you|ok(ay)?)[.! ]*$/i.test(text.trim())) return 1;
+    return 0;
+  };
+  const ranked = order.map(i=>options[i]).sort((a,b)=>penalty(a.text)-penalty(b.text));
   return ranked;
 }
 
