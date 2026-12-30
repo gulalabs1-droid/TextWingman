@@ -14,6 +14,10 @@ test('family warmth, intent and refusals take priority over brevity',()=>{
   assert.equal(goalFor('constructor'),undefined);
   assert.equal(rankedReplies([...drafts.slice(0,2),{tone:'softer',text:'Hey Dad. Thanks for reaching out.'}],family,'family')[0].tone,'shorter');
 });
+test('first choice avoids unwanted commitments and generic acknowledgment',()=>{
+  assert.equal(rankedReplies([...drafts.slice(0,2),{tone:'softer',text:'hey dad. thanks.'}],family,'family')[0].tone,'shorter');
+  assert.equal(rankedReplies([...drafts.slice(0,2),{tone:'softer',text:"i'll call tomorrow"}],family,'family','time')[0].tone,'shorter');
+});
 test('teasers omit at least two words and preview preserves ranking',()=>{
   assert.equal(opening('no thanks'),null);
   assert.equal(opening('can we start with texts?'),'can we start…');

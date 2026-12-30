@@ -1,5 +1,6 @@
 'use client';
 
+import { PassSales } from '@/components/PassSales';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ type Period = {
 };
 
 type FunnelData = {
+  matched: { landed: number; started: number; replied: number; copied: number; missingSessionEvents: number };
   billing: { verified: boolean };
   range: { days: number; since: string; generatedAt: string };
   period: Period;
@@ -117,12 +119,10 @@ export default function FunnelPage() {
   if (error || !data) return <div className="text-center text-red-400 py-20 space-y-3"><p>{error || 'No data'}</p><Button variant="outline" size="sm" onClick={fetchData}>Retry</Button></div>;
 
   const acquisitionSteps = [
-    { label: 'External visitors', count: data.period.visitors, color: 'bg-blue-500' },
-    { label: 'Landing sessions', count: data.period.landingSessions, color: 'bg-cyan-500' },
-    { label: 'Composer starts', count: data.period.composerStarts, color: 'bg-violet-500' },
-    { label: 'People with a reply', count: data.period.uniqueReplyPeople, color: 'bg-fuchsia-500' },
-    { label: 'Signups', count: data.period.signups, color: 'bg-amber-500' },
-    { label: 'Paid signups', count: data.period.paidSignups, color: 'bg-emerald-500' },
+    { label: 'Landing sessions', count: data.matched.landed, color: 'bg-cyan-500' },
+    { label: 'Started composing', count: data.matched.started, color: 'bg-violet-500' },
+    { label: 'Received reply', count: data.matched.replied, color: 'bg-fuchsia-500' },
+    { label: 'Copied reply', count: data.matched.copied, color: 'bg-emerald-500' },
   ];
   const accountSteps = [
     { label: 'Registered users', count: data.account.registered, color: 'bg-blue-500' },
@@ -146,11 +146,14 @@ export default function FunnelPage() {
         <Button variant="outline" size="sm" onClick={fetchData}><RefreshCw className="h-4 w-4 mr-1.5" />Refresh</Button>
       </div>
 
+      <p className="text-sm text-white/75">{data.period.visitors} external visitors · {data.period.uniqueReplyPeople} people received replies · {data.period.signups} signups · {data.billing.verified ? data.period.paidSignups : 'Unknown'} subscribed signups</p>
+      <p className="text-xs text-white/60">Only ordered steps in the same session count below. Events without a session ID: {data.matched.missingSessionEvents}.</p>
       <Card className="border border-white/[0.08] bg-white/[0.03]">
         <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold text-white/70 flex items-center gap-2"><TrendingUp className="h-4 w-4 text-purple-400" />Acquisition Funnel</CardTitle></CardHeader>
         <CardContent><FunnelBars steps={acquisitionSteps} /><p className="mt-4 text-xs text-white/35">Requests: {data.period.replyRequests.toLocaleString()} · Reply events: {data.period.replySuccesses.toLocaleString()} · Copies: {data.period.copies.toLocaleString()} · Marked sent: {data.period.replySends.toLocaleString()}</p></CardContent>
       </Card>
 
+      <PassSales />
       <Card className="border border-white/[0.08] bg-white/[0.03]">
         <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold text-white/70 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400" />Account Funnel</CardTitle></CardHeader>
         <CardContent>

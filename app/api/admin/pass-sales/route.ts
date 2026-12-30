@@ -16,9 +16,10 @@ export async function GET() {
       created: { gte: since }, limit: 50, expand: ['data.payment_intent.latest_charge', 'data.line_items'],
     })) {
       if (++scanned > 500) throw new Error('Incomplete report');
-      if (session.metadata?.product === 'weekend') sessions.push(session);
+      if (session.metadata?.product === 'weekend' || session.metadata?.product === 'pass7') sessions.push(session);
     }
-    return Response.json(passSales(sessions), { headers: { 'Cache-Control': 'private, no-store' } });
+    return Response.json({ ...passSales(sessions, 'pass7'), legacy: passSales(sessions, 'weekend') },
+      { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return Response.json({ error: 'Stripe report unavailable' }, { status: 503 });
   }
