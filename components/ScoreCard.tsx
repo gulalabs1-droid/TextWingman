@@ -1,8 +1,10 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
-import { Download } from 'lucide-react';
+import { useRef, useCallback, useState } from 'react';
+import { Download, Share2, Link as LinkIcon, Check } from 'lucide-react';
 import type { CookedResult, DryTextResult, TextFlag } from '@/lib/viral-tools';
+import { track } from '@/lib/analytics';
+import { SITE_URL } from '@/lib/site';
 
 type ScoreCardProps = {
   type: 'cooked' | 'dry-text';
@@ -30,48 +32,189 @@ function FlagBadge({ flag }: { flag: TextFlag }) {
   );
 }
 
+const SCALE_EXPLAINER = {
+  cooked: '0 = fully cooked · 100 = totally safe',
+  'dry-text': '0 = bone dry · 100 = high interest',
+};
+
+const SHARE_URL = {
+  cooked: `${SITE_URL}/cooked?src=cooked_share`,
+  'dry-text': `${SITE_URL}/dry-text-score?src=dry_text_share`,
+};
+
+const SHARE_TEXT = {
+  cooked: 'I just scored my text thread. Am I cooked? Find out at',
+  'dry-text': 'I just analyzed my texts for dry energy. Check yours at',
+};
+
 export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
-  const downloadCard = useCallback(async () => {
-    if (!cardRef.current) return;
-
+  const generateCardBlob = useCallback(async (): Promise<Blob | null> => {
+    // Privacy: only export the numeric score, verdict, emoji and fixed labels.
+    // Never include user messages, AI commentary (whatWorks, biggestRisk), or flags.
     try {
       const finalCanvas = document.createElement('canvas');
       finalCanvas.width = 1080;
       finalCanvas.height = 1920;
       const ctx = finalCanvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) return null;
 
       ctx.fillStyle = '#100b1c';
       ctx.fillRect(0, 0, 1080, 1920);
-      // Only export the numeric score and fixed labels, never messages or AI commentary.
+      
       const wash = ctx.createRadialGradient(540, 900, 40, 540, 900, 980);
       wash.addColorStop(0, '#552480');
       wash.addColorStop(1, '#100b1c');
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, 1080, 1920);
       ctx.textAlign = 'center';
+      
       const label = (text: string, y: number, size: number, color = '#ffffff') => {
         ctx.fillStyle = color;
         ctx.font = 'bold ' + size + 'px sans-serif';
-        ctx.fillText(text, 540, y, 940);
+        ctx.fillText(text, 540, y, 1000);
       };
-      label('TEXT WINGMAN', 240, 40, '#d0a7ff');
-      label(type === 'cooked' ? 'Am I cooked?' : 'How dry is this chat?', 560, 92);
-      label(String(result.score), 1050, 390);
-      label('OUT OF 100', 1150, 42, '#d0a7ff');
-      label(result.verdict, 1350, 76);
-      label('Scored on textwingman.app', 1680, 48, '#d0a7ff');
+      
+      label('TEXT WINGMAN', 180, 42, '#d0a7ff');
+      label(type === 'cooked' ? 'Am I Cooked?' : 'Dry Text Analyzer', 480, 86);
+      
+      ctx.font = 'bold 320px sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(result.score), 540, 920);
+      
+      label('OUT OF 100', 1020, 44, '#d0a7ff');
+      
+      ctx.fillStyle = '#ffffff88';
+      ctx.font = 'bold 32px sans-serif';
+      ctx.fillText(SCALE_EXPLAINER[type], 540, 1100);
+      
+      label(result.verdict, 1260, 72);
+      ctx.font = '80px sans-serif';
+      ctx.fillText(result.emoji, 540, 1380);
+      
+      ctx.beginPath();
+      ctx.moveTo(100, 1520);
+      ctx.lineTo(980, 1520);
+      ctx.strokeStyle = '#ffffff20';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      
+      ctx.fillStyle = '#ffffff60';
+      ctx.font = 'bold 32px sans-serif';
+      ctx.fillText('Score your own thread at', 540, 1620);
+      
+      ctx.fillStyle = '#d0a7ff';
+      ctx.font = 'bold 40px sans-serif';
+      const toolPath = type === 'cooked' ? '/cooked' : '/dry-text-score';
+      ctx.fillText(`textwingman.app${toolPath}`, 540, 1700);
+      
+      ctx.fillStyle = '#ffffff30';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('by Gula Labs', 540, 1820);
 
-      const link = document.createElement('a');
-      link.download = `${type}-score-${result.score}.png`;
-      link.href = finalCanvas.toDataURL('image/png', 1.0);
-      link.click();
+      return new Promise<Blob | null>((resolve) => {
+        finalCanvas.toBlob((blob) => resolve(blob), 'image/png', 1.0);
+      });
     } catch (error) {
       console.error('Failed to generate image:', error);
+      return null;
     }
-  }, [type, result.score, result.verdict]);
+  }, [type, result.score, result.verdict, result.emoji]);
+
+  const downloadCard = useCallback(async () => {
+    const blob = await generateCardBlob();
+    if (!blob) return;
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `${type}-score-${result.score}.png`;
+    link.href = url;
+    link.click();
+    URL.revokeObjectURL(url);
+    
+    track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_downloaded`, { 
+      score: result.score, 
+      verdict: result.verdict 
+    });
+  }, [generateCardBlob, type, result.score, result.verdict]);
+
+  const shareCard = useCallback(async () => {
+    const shareUrl = SHARE_URL[type];
+    const shareText = `${SHARE_TEXT[type]} ${shareUrl}`;
+    
+    const blob = await generateCardBlob();
+    
+    if (blob && navigator.share && navigator.canShare) {
+      const file = new File([blob], `${type}-score-${result.score}.png`, { type: 'image/png' });
+      const shareData = {
+        text: shareText,
+        files: [file],
+      };
+      
+      if (navigator.canShare(shareData)) {
+        try {
+          await navigator.share(shareData);
+          track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_shared`, { 
+            score: result.score, 
+            verdict: result.verdict,
+            method: 'native_share'
+          });
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return;
+          }
+          console.error('Share failed:', err);
+        }
+        return;
+      }
+    }
+    
+    if (navigator.share) {
+      try {
+        await navigator.share({ text: shareText, url: shareUrl });
+        track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_shared`, { 
+          score: result.score, 
+          verdict: result.verdict,
+          method: 'native_share_link'
+        });
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+        console.error('Share failed:', err);
+      }
+      return;
+    }
+    
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+      track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_shared`, { 
+        score: result.score, 
+        verdict: result.verdict,
+        method: 'copy_link'
+      });
+    } catch {
+      window.open(shareUrl, '_blank');
+    }
+  }, [generateCardBlob, type, result.score, result.verdict]);
+
+  const copyLink = useCallback(async () => {
+    const shareUrl = SHARE_URL[type];
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+      track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_link_copied`, { 
+        score: result.score
+      });
+    } catch {
+      window.open(shareUrl, '_blank');
+    }
+  }, [type, result.score]);
 
   const isCookedResult = (r: CookedResult | DryTextResult): r is CookedResult => 'whatWorks' in r;
 
@@ -107,6 +250,7 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
             <div className="mb-2 text-6xl">{result.emoji}</div>
             <div className="mb-1 text-5xl font-black text-white">{result.score}</div>
             <p className="text-lg font-bold text-brand">{result.verdict}</p>
+            <p className="mt-1 text-[10px] text-white/40">{SCALE_EXPLAINER[type]}</p>
           </div>
 
           {isCookedResult(result) ? (
@@ -129,18 +273,44 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
           )}
 
           <div className="mt-4 border-t border-white/10 pt-3 text-center">
-            <p className="text-[10px] text-white/40">Scored on</p>
-            <p className="text-sm font-bold text-white/70">textwingman.app</p>
+            <p className="text-[10px] text-white/40">Score your own thread at</p>
+            <p className="text-sm font-bold text-brand">textwingman.app{type === 'cooked' ? '/cooked' : '/dry-text-score'}</p>
           </div>
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          onClick={shareCard}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-brand py-4 font-bold text-brand-ink transition-colors hover:bg-brand-soft"
+        >
+          <Share2 size={18} />
+          Share
+        </button>
+        <button
+          onClick={downloadCard}
+          className="flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/5 py-4 font-bold text-white transition-colors hover:bg-white/10"
+        >
+          <Download size={18} />
+          Download
+        </button>
+      </div>
+      
       <button
-        onClick={downloadCard}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 font-bold text-brand-ink transition-colors hover:bg-brand-soft"
+        onClick={copyLink}
+        className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm text-white/50 transition-colors hover:text-white/70"
       >
-        <Download size={18} />
-        Download 9:16 Story Card (score only)
+        {linkCopied ? (
+          <>
+            <Check size={14} />
+            Link copied!
+          </>
+        ) : (
+          <>
+            <LinkIcon size={14} />
+            Copy link to this tool
+          </>
+        )}
       </button>
     </div>
   );

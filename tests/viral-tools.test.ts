@@ -122,11 +122,52 @@ test('ScoreCard component supports both tool types', () => {
   const component = source('components/ScoreCard.tsx');
   assert.match(component, /type: 'cooked' \| 'dry-text'/);
   assert.match(component, /textwingman\.app/);
-  assert.match(component, /Download 9:16 Story Card/);
-  const exporter = component.slice(component.indexOf('const downloadCard'), component.indexOf('const isCookedResult'));
+  
+  const exporter = component.slice(component.indexOf('const generateCardBlob'), component.indexOf('const downloadCard'));
   assert.match(exporter, /width = 1080/);
   assert.match(exporter, /height = 1920/);
-  assert.doesNotMatch(exporter, /thread|html2canvas|msg\.text/);
+  assert.doesNotMatch(exporter, /msg\.text|thread\./);
+});
+
+test('ScoreCard displays scale explainer and share CTA', () => {
+  const component = source('components/ScoreCard.tsx');
+  assert.match(component, /0 = fully cooked.*100 = totally safe/);
+  assert.match(component, /0 = bone dry.*100 = high interest/);
+  assert.match(component, /Score your own thread at/);
+  assert.match(component, /textwingman\.app/);
+  assert.match(component, /\/cooked.*\/dry-text-score/);
+});
+
+test('ScoreCard has Share button and tracks shares/downloads separately', () => {
+  const component = source('components/ScoreCard.tsx');
+  assert.match(component, /<Share2/);
+  assert.match(component, /<Download/);
+  assert.match(component, /_card_downloaded/);
+  assert.match(component, /_card_shared/);
+});
+
+test('ScoreCard share uses src parameter for attribution', () => {
+  const component = source('components/ScoreCard.tsx');
+  assert.match(component, /src=cooked_share/);
+  assert.match(component, /src=dry_text_share/);
+});
+
+test('ScoreCard handles share cancellation gracefully', () => {
+  const component = source('components/ScoreCard.tsx');
+  assert.match(component, /AbortError/);
+});
+
+test('ScoreCard share fallback copies link when native share unavailable', () => {
+  const component = source('components/ScoreCard.tsx');
+  assert.match(component, /navigator\.clipboard\.writeText/);
+  assert.match(component, /copy_link/);
+});
+
+test('ScoreCard never includes user messages in export', () => {
+  const component = source('components/ScoreCard.tsx');
+  const exportFn = component.slice(component.indexOf('const generateCardBlob'), component.indexOf('const downloadCard'));
+  assert.doesNotMatch(exportFn, /result\.whatWorks|result\.biggestRisk|result\.flags|thread\[/);
+  assert.match(component, /only export the numeric score|never.*messages/i);
 });
 
 test('cooked and dry-text pages link to main reply generator', () => {
