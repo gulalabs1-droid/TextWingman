@@ -38,8 +38,8 @@ const SCALE_EXPLAINER = {
 };
 
 const SHARE_URL = {
-  cooked: `${SITE_URL}/cooked?src=cooked_share`,
-  'dry-text': `${SITE_URL}/dry-text-score?src=dry_text_share`,
+  cooked: `${SITE_URL}/cooked?src=cooked_share&utm_source=cooked_share&utm_medium=referral&utm_campaign=scorecard`,
+  'dry-text': `${SITE_URL}/dry-text-score?src=dry_text_share&utm_source=dry_text_share&utm_medium=referral&utm_campaign=scorecard`,
 };
 
 const SHARE_TEXT = {
@@ -50,6 +50,7 @@ const SHARE_TEXT = {
 export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const generateCardBlob = useCallback(async (): Promise<Blob | null> => {
     // Privacy: only export the numeric score, verdict, emoji and fixed labels.
@@ -86,9 +87,7 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
       
       label('OUT OF 100', 1020, 44, '#d0a7ff');
       
-      ctx.fillStyle = '#ffffff88';
-      ctx.font = 'bold 32px sans-serif';
-      ctx.fillText(SCALE_EXPLAINER[type], 540, 1100);
+      label(SCALE_EXPLAINER[type], 1100, 48);
       
       label(result.verdict, 1260, 72);
       ctx.font = '80px sans-serif';
@@ -101,14 +100,12 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
       ctx.lineWidth = 2;
       ctx.stroke();
       
-      ctx.fillStyle = '#ffffff60';
-      ctx.font = 'bold 32px sans-serif';
-      ctx.fillText('Score your own thread at', 540, 1620);
+      label('Score your own thread at', 1610, 52);
       
       ctx.fillStyle = '#d0a7ff';
       ctx.font = 'bold 40px sans-serif';
       const toolPath = type === 'cooked' ? '/cooked' : '/dry-text-score';
-      ctx.fillText(`textwingman.app${toolPath}`, 540, 1700);
+      label(`textwingman.app${toolPath}`, 1700, 56, '#d0a7ff');
       
       ctx.fillStyle = '#ffffff30';
       ctx.font = '24px sans-serif';
@@ -125,14 +122,14 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
 
   const downloadCard = useCallback(async () => {
     const blob = await generateCardBlob();
-    if (!blob) return;
+    if (!blob) return setNotice('Image unavailable. Copy the tool link instead.');
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.download = `${type}-score-${result.score}.png`;
     link.href = url;
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
     
     track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_downloaded`, { 
       score: result.score, 
@@ -141,6 +138,7 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
   }, [generateCardBlob, type, result.score, result.verdict]);
 
   const shareCard = useCallback(async () => {
+    setNotice('');
     const shareUrl = SHARE_URL[type];
     const shareText = `${SHARE_TEXT[type]} ${shareUrl}`;
     
@@ -153,7 +151,7 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
         files: [file],
       };
       
-      if (navigator.canShare(shareData)) {
+      if (navigator.canShare({files: [file]})) {
         try {
           await navigator.share(shareData);
           track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_shared`, { 
@@ -161,48 +159,51 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
             verdict: result.verdict,
             method: 'native_share'
           });
+          return;
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') {
             return;
           }
-          console.error('Share failed:', err);
+          setNotice('Image sharing unavailable. Trying the link instead.');
         }
-        return;
       }
     }
     
     if (navigator.share) {
       try {
-        await navigator.share({ text: shareText, url: shareUrl });
+        await navigator.share({ text: SHARE_TEXT[type], url: shareUrl });
         track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_shared`, { 
           score: result.score, 
           verdict: result.verdict,
           method: 'native_share_link'
         });
+        setNotice('');
+        return;
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
           return;
         }
-        console.error('Share failed:', err);
+        setNotice('Sharing unavailable. Trying to copy the link.');
       }
-      return;
     }
     
     try {
       await navigator.clipboard.writeText(shareUrl);
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);
-      track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_card_shared`, { 
+      setNotice('Link copied. Paste it into your chat.');
+      track(`${type === 'cooked' ? 'cooked' : 'dry_text'}_link_copied`, {
         score: result.score, 
         verdict: result.verdict,
         method: 'copy_link'
       });
     } catch {
-      window.open(shareUrl, '_blank');
+      setNotice('Copy this link manually: ' + shareUrl);
     }
   }, [generateCardBlob, type, result.score, result.verdict]);
 
   const copyLink = useCallback(async () => {
+    setNotice('');
     const shareUrl = SHARE_URL[type];
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -212,7 +213,7 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
         score: result.score
       });
     } catch {
-      window.open(shareUrl, '_blank');
+      setNotice('Copy this link manually: ' + shareUrl);
     }
   }, [type, result.score]);
 
@@ -296,6 +297,7 @@ export default function ScoreCard({ type, result, thread }: ScoreCardProps) {
         </button>
       </div>
       
+      {notice && <p role="status" className="break-all text-sm text-white">{notice}</p>}
       <button
         onClick={copyLink}
         className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm text-white/50 transition-colors hover:text-white/70"

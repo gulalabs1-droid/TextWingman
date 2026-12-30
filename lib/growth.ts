@@ -375,6 +375,9 @@ function buildMeasurementHealth(logs: FunnelUsageRow[], since: string, until: st
     unknownSourcePageViews: unknownSource,
     missingSessionEvents: missingSession,
     trackingErrors: errors,
+    flowErrors: Array.from(TRACKING_ERROR_EVENTS, event => ({
+      event, count: rows.filter(row => eventOf(row) === event).length,
+    })),
     lastEventReceived: lastEvent,
     queryTruncated: rows.length >= 100000,
   };
@@ -719,6 +722,11 @@ export async function getGrowthCommandCenter(
       stripeActiveSubs: stripeSnapshot.activeSubs,
       appActiveSubs: appActiveSubscriptions.length,
       staleAppRows,
+      unmatchedByStatus: stripeSnapshot.connected ? ['active','trialing'].map(status => ({
+        status,
+        missingId: appActiveSubscriptions.filter(s => s.status === status && !s.stripe_subscription_id).length,
+        inactiveOrUnknown: appActiveSubscriptions.filter(s => s.status === status && s.stripe_subscription_id && !stripeActiveIds.has(s.stripe_subscription_id)).length,
+      })) : [],
       stripeCanceledSubs: stripeSnapshot.canceledSubs,
       error: stripeSnapshot.error,
       priceConfig: stripeSnapshot.priceConfig,

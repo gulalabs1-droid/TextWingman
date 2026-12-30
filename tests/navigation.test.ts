@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+test('pass and referral survive email confirmation before onboarding', () => {
+  const next = '/pricing?plan=pass7&start=1&utm_source=cooked_share&video_id=sample';
+  const request = confirmationReturnPath('https://textwingman.app/auth/confirm?next=' + encodeURIComponent(next));
+  assert.equal(confirmationDestination(request, null, false), next);
+});
 import { confirmationDestination, confirmationReturnPath, isSavedThreadReturn, safeReturnPath } from '../lib/navigation';
 
 test('return destinations preserve saved threads and selected plans', () => {

@@ -15,7 +15,7 @@ export function passSales(sessions: Stripe.Checkout.Session[], product: 'pass7' 
     if (!s.livemode || s.mode !== 'payment' || s.metadata?.product !== product ||
         !uid || (!guest && uid !== s.metadata.user_id) || seen.has(s.id)) continue;
     seen.add(s.id);
-    const source = s.metadata.utm_source || 'unattributed';
+    const source = s.metadata.utm_source || s.metadata.src || s.metadata.src_last || s.metadata.src_first || 'unattributed';
     const label = [source, s.metadata.video_id || s.metadata.utm_content].filter(Boolean).join(' / ');
     const row = groups.get(label) || { label, starts: 0, sales: 0 };
     groups.set(label, row);
