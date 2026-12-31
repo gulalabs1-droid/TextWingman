@@ -52,7 +52,7 @@ export default function HomePage() {
         <div className={styles.heroIntro}><div className={styles.tag}><span /> NOT SURE WHAT TO SAY?</div>
           <h1 className={styles.heroTitle}>SAY LESS.<br /><em>TEXT</em> <span>BETTER.</span></h1>
           <p className={styles.heroCopy}>Caught staring at that message? Drop it in. Your top reply is free; unlock all 3 with Pro. <strong>{FREE_REPLY_LIMIT} free tries a day, no signup.</strong></p>
-          <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><Link className={`${styles.button} ${styles.passPill}`} href="/pricing?plan=pass7&source=hero">7-Day Pass · {PLAN_PRICES.pass7.displayAmount}</Link></div>
+          <div className={styles.heroActions}><a className={`${styles.button} ${styles.buttonLime}`} href="#studio">Try it free <ArrowUpRight size={17} /></a><Link className={`${styles.button} ${styles.passPill}`} href="/pricing?plan=pass7&start=1&src=hero">7-Day Pass · {PLAN_PRICES.pass7.displayAmount}</Link></div>
           <div className={styles.trust}><span><Check size={15} /> {FREE_REPLY_LIMIT} free tries a day</span><span><Check size={15} /> Unlock all 3 with Pro</span><span><Check size={15} /> No signup to try</span></div>
         </div>
         <div id="studio" className={styles.studioFrame}><div className={styles.studio}><div className={styles.studioHead}><strong>THE REPLY STUDIO ✳</strong><span><i /> REAL AI, YOUR CALL</span></div><div id="reply-composer" className={styles.studioBody}><QuickReplyComposer embedded /></div></div>
@@ -61,7 +61,7 @@ export default function HomePage() {
               <strong>Unlock unlimited replies for 7 days.</strong>
               <p>{PLAN_PRICES.pass7.displayAmount} once. Help you through this conversation. No automatic renewal.</p>
             </div>
-            <Link href="/pricing?plan=pass7&source=studio">Get 7-Day Pass <ArrowUpRight size={16} aria-hidden="true" /></Link>
+            <Link href="/pricing?plan=pass7&start=1&src=studio">Get 7-Day Pass <ArrowUpRight size={16} aria-hidden="true" /></Link>
           </aside>
         </div>
       </div></section>
@@ -115,7 +115,7 @@ export default function HomePage() {
           { n: '03 / MAKE YOUR MOVE', title: 'Copy. Send. Done.', text: 'You stay in control. Copy your reply and send it yourself in your messaging app.', icon: <Send /> },
         ].map(step => <article className={styles.step} key={step.n}><span>{step.n}</span><div className={styles.stepIcon}>{step.icon}</div><h3>{step.title}</h3><p>{step.text}</p></article>)}</div>
       </div></section>
-      <section className={styles.section} id="pricing"><div className={`${styles.wrap} ${styles.pricing}`}><div><p className={styles.eyebrow}>03 / UPGRADE YOUR CONVERSATIONS</p><h2 className={styles.sectionTitle}>THE FREE VERSION HELPS.<br /><em>PRO STAYS READY.</em></h2><p className={styles.pricingText}>Just need help for one conversation? Try a 7-day pass for {PLAN_PRICES.pass7.displayAmount}, no subscription.</p><Link href="/pricing?plan=pass7" className={`${styles.button} ${styles.buttonLime}`}>7-Day Pass · {PLAN_PRICES.pass7.displayAmount} once <ArrowUpRight size={16} /></Link></div>
+      <section className={styles.section} id="pricing"><div className={`${styles.wrap} ${styles.pricing}`}><div><p className={styles.eyebrow}>03 / UPGRADE YOUR CONVERSATIONS</p><h2 className={styles.sectionTitle}>THE FREE VERSION HELPS.<br /><em>PRO STAYS READY.</em></h2><p className={styles.pricingText}>Just need help for one conversation? Try a 7-day pass for {PLAN_PRICES.pass7.displayAmount}, no subscription.</p><Link href="/pricing?plan=pass7&start=1&src=pricing" className={`${styles.button} ${styles.buttonLime}`}>7-Day Pass · {PLAN_PRICES.pass7.displayAmount} once <ArrowUpRight size={16} /></Link></div>
         <div className={styles.priceCard}><div className={styles.priceTop}><strong>TEXT WINGMAN PRO ✳</strong><span>FOR THE REGULARS</span></div><div className={styles.price}>{PLAN_PRICES.monthly.displayAmount}<small>/mo</small></div><p className={styles.priceCaption}>Launch offer: first month $6.49 with code FIRSTMONTH.</p><ul>{['Unlimited replies and Coach Mode', 'Saved conversation history', 'Openers, decodes and follow-up ideas', 'You review and send every reply'].map(item => <li key={item}><Check size={14} /> {item}</li>)}</ul><Link href="/pricing?plan=monthly" className={styles.priceButton}>Explore Pro plans <ArrowRight size={17} /></Link><p className={styles.priceMini}>Annual plan available for {PLAN_PRICES.annual.displayAmount}/year. Review all terms before checkout.</p></div>
       </div></section>
       <section className={styles.faqSection}><div className={styles.wrap}><p className={styles.eyebrow}>04 / GOOD TO KNOW</p><h2 className={styles.faqTitle}>BEFORE YOU PASTE.</h2><div className={styles.faqList}>{faqs.map(faq => <details key={faq.question}><summary>{faq.question}<span>+</span></summary><p>{faq.answer}</p></details>)}</div></div></section>

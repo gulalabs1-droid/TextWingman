@@ -7,7 +7,7 @@ import { findCheckoutBlocker } from '@/lib/checkout-eligibility';
 import { guardedCheckout, type CheckoutAttempt, type CheckoutPlan } from '@/lib/checkout-guard';
 import { checkoutGuardStore } from '@/lib/checkout-store';
 import { enforceSecurityRateLimit } from '@/lib/security-rate-limit';
-import { guestCheckout } from '@/lib/guest-pass';
+import { guestCheckout, expectedGuestAmount } from '@/lib/guest-pass';
 import { randomUUID } from 'node:crypto';
 import { sanitizeAttribution, sanitizeFirstTouch, analyticsToken } from '@/lib/analytics-privacy';
 import { PASS_PRICE, PASS_DURATION, SEVEN_PRICE, SEVEN_DURATION, readPass } from '@/lib/weekend-pass';
@@ -58,7 +58,8 @@ export async function POST(request: NextRequest) {
     // Server-side auth — get real user, don't trust client-supplied userId
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (!user && plan === 'weekend' && process.env.VERCEL_ENV === 'production' &&
+    const guestPlan = plan === 'weekend' || plan === 'pass7' ? plan : null;
+    if (!user && guestPlan && process.env.VERCEL_ENV === 'production' &&
         process.env.NEXT_PUBLIC_GUEST_PASS === 'on' && (!authError || authError.name === 'AuthSessionMissingError')) {
       const limit = await enforceSecurityRateLimit(request, 'guest-pass', 8, 600);
       if (limit) return limit;
@@ -79,9 +80,10 @@ export async function POST(request: NextRequest) {
       // Partner code is extracted from src=partner_<handle>
       const partnerMatch = (firstTouch?.src || attrs?.src || '').match(/^partner_([a-z0-9_-]+)$/i);
       if (partnerMatch) safe.partner = partnerMatch[1].slice(0, 64);
-      const session = await stripe.checkout.sessions.create(guestCheckout(SITE_URL, safe),
-        {idempotencyKey: 'guest-pass-' + attempt});
-      if (!session.livemode || session.amount_total !== 399 || session.currency !== 'usd' || !session.url)
+      const session = await stripe.checkout.sessions.create(guestCheckout(SITE_URL, safe, guestPlan),
+        {idempotencyKey: 'guest-' + guestPlan + '-' + attempt});
+      const expectedAmount = expectedGuestAmount(guestPlan);
+      if (!session.livemode || session.amount_total !== expectedAmount || session.currency !== 'usd' || !session.url)
         throw new Error('Unexpected pass checkout');
       // An idempotent create may replay an old snapshot after payment.
       const current = await stripe.checkout.sessions.retrieve(session.id);

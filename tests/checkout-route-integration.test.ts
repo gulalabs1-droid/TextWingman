@@ -29,6 +29,10 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     mode:'payment', status:'open', payment_status:'unpaid', amount_total:399, currency:'usd',
     client_reference_id:null, metadata:{product:'weekend', flow:'guest-v1'}, customer_details:{email:user.email},
     line_items:{has_more:false,data:[{price:{id:'price_1UlxEsHpik4qZqqS6Bzowc9Z'},quantity:1}]},payment_intent:intent};
+  const guestPass7 = {id:'cs_guest_pass7', url:'https://checkout.stripe.com/pass7-guest', livemode:true,
+    mode:'payment', status:'open', payment_status:'unpaid', amount_total:499, currency:'usd',
+    client_reference_id:null, metadata:{product:'pass7', flow:'guest-v1'}, customer_details:{email:user.email},
+    line_items:{has_more:false,data:[{price:{id:'price_1Uqv8BHpik4qZqqSCwUZwXHt'},quantity:1}]},payment_intent:intent};
   const seven = {...guest,id:'cs_seven',amount_total:499,expires_at:charge.created+3600,client_reference_id:userId,
     metadata:{product:'pass7',user_id:userId},payment_intent:{...intent,latest_charge:{...charge,amount_captured:499}},
     line_items:{has_more:false,data:[{price:{id:'price_1Uqv8BHpik4qZqqSCwUZwXHt'},quantity:1}]}};
@@ -45,15 +49,19 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       if (testingPass) {
         if (url.pathname === '/stripe/v1/checkout/sessions/cs_seven') return send(res,200,seven);
+        if (url.pathname === '/stripe/v1/checkout/sessions/cs_guest_pass7') return send(res,200,guestPass7);
         if (url.pathname === '/stripe/v1/checkout/sessions' && req.method === 'POST') {
           const fields = new URLSearchParams(await readBody(req));
           if (fields.get('metadata[product]')==='pass7' && fields.get('mode')==='payment' &&
             fields.get('client_reference_id')===userId && fields.get('metadata[user_id]')===userId &&
             fields.get('line_items[0][price]')===seven.line_items.data[0].price.id) return send(res,200,seven);
           if (fields.get('mode') !== 'payment' || fields.get('metadata[flow]') !== 'guest-v1' ||
-              fields.get('line_items[0][price]') !== guest.line_items.data[0].price.id ||
               fields.get('payment_method_types[0]') !== 'card' ||
               !fields.get('success_url')?.endsWith('/pricing?pass=claim')) return send(res,400,{});
+          // Guest pass7 checkout
+          if (fields.get('metadata[product]') === 'pass7' && fields.get('line_items[0][price]') === guestPass7.line_items.data[0].price.id) return send(res,200,guestPass7);
+          // Guest weekend checkout
+          if (fields.get('line_items[0][price]') !== guest.line_items.data[0].price.id) return send(res,400,{});
           return send(res,200,guest);
         }
         if (url.pathname === '/stripe/v1/checkout/sessions' && url.searchParams.get('customer_details[email]') === user.email)
@@ -190,6 +198,12 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     const attempt = {plan:'weekend',attempt:'51cd203f-3359-4006-a52b-dce57c70dd39'};
     const claim = () => fetch('http://127.0.0.1:'+appPort+'/api/pass/claim',{method:'POST',headers:{cookie:cookie()}});
     const usage = async () => (await fetch('http://127.0.0.1:'+appPort+'/api/usage',{headers:{cookie:cookie()}})).json();
+    // Guest pass7 checkout (the new flow) works without authentication
+    const guestPass7Attempt = {plan:'pass7',attempt:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'};
+    const guestPass7Result = await checkout(guestPass7Attempt, false);
+    assert.equal(guestPass7Result.status, 200, 'Guest pass7 checkout should work');
+    assert.equal((await guestPass7Result.json()).url, guestPass7.url, 'Guest pass7 should return Stripe checkout URL');
+    // Guest weekend checkout still works
     assert.equal((await (await checkout(attempt,false)).json()).url,guest.url);
     assert.equal((await claim()).status,404);
     guest.status='complete';

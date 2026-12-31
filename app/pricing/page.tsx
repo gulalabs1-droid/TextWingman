@@ -21,7 +21,7 @@ function PlanCards({ pass7Available }: { pass7Available: boolean }) {
             <p className="mt-2 text-sm text-white/80">Help you through this one conversation. 7 days of Pro, no subscription, no renewal.</p>
           </div>
           <Link
-            href="/pricing?plan=pass7&start=1"
+            href="/pricing?plan=pass7&start=1&src=pricing-featured"
             className="shrink-0 rounded-xl bg-[#d0a7ff] px-6 py-4 text-center text-sm font-black text-[#200932] hover:bg-[#ebd6ff] whitespace-nowrap"
           >
             Get 7-Day Pass · {PLAN_PRICES.pass7.displayAmount}
@@ -60,7 +60,7 @@ function PlanCards({ pass7Available }: { pass7Available: boolean }) {
             </li>
           </ul>
           <Link
-            href="/pricing?plan=monthly&start=1"
+            href="/pricing?plan=monthly&start=1&src=pricing-monthly"
             className="w-full py-3.5 bg-[#d0a7ff] text-[#200932] font-black text-sm rounded-xl hover:bg-[#ebd6ff] transition-colors text-center block whitespace-nowrap"
           >
             Start for {FIRST_MONTH_PRICE_DISPLAY} →
@@ -110,7 +110,7 @@ function PlanCards({ pass7Available }: { pass7Available: boolean }) {
             </li>
           </ul>
           <Link
-            href="/pricing?plan=annual&start=1"
+            href="/pricing?plan=annual&start=1&src=pricing-annual"
             className="w-full py-3.5 border border-[#927aa9] bg-[#2e2739] text-white font-black text-sm rounded-xl hover:border-[#d0a7ff] transition-colors text-center block"
           >
             Get Annual →
