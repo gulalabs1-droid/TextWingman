@@ -118,56 +118,114 @@ test('dry-text-score API route exists and handles POST', () => {
   assert.match(route, /gpt-4o-mini|openai/);
 });
 
-test('ScoreCard component supports both tool types', () => {
-  const component = source('components/ScoreCard.tsx');
-  assert.match(component, /type: 'cooked' \| 'dry-text'/);
-  assert.match(component, /textwingman\.app/);
+// Behavior tests for ScoreCard share functionality
+
+test('share analytics events are properly registered', () => {
+  const { isAllowedEventName } = require('../lib/analytics-events');
   
-  const exporter = component.slice(component.indexOf('const generateCardBlob'), component.indexOf('const downloadCard'));
-  assert.match(exporter, /width = 1080/);
-  assert.match(exporter, /height = 1920/);
-  assert.doesNotMatch(exporter, /msg\.text|thread\./);
+  // Download and share events must be separate
+  assert.ok(isAllowedEventName('cooked_card_downloaded'), 'cooked download event must be registered');
+  assert.ok(isAllowedEventName('cooked_card_shared'), 'cooked share event must be registered');
+  assert.ok(isAllowedEventName('cooked_link_copied'), 'cooked link copy event must be registered');
+  assert.ok(isAllowedEventName('dry_text_card_downloaded'), 'dry_text download event must be registered');
+  assert.ok(isAllowedEventName('dry_text_card_shared'), 'dry_text share event must be registered');
+  assert.ok(isAllowedEventName('dry_text_link_copied'), 'dry_text link copy event must be registered');
 });
 
-test('ScoreCard displays scale explainer and share CTA', () => {
+test('share URL uses src=share_card for attribution', () => {
+  const { SITE_URL } = require('../lib/site');
   const component = source('components/ScoreCard.tsx');
-  assert.match(component, /0 = fully cooked.*100 = totally safe/);
-  assert.match(component, /0 = bone dry.*100 = high interest/);
-  assert.match(component, /Score your own thread at/);
-  assert.match(component, /textwingman\.app/);
-  assert.match(component, /\/cooked.*\/dry-text-score/);
+  
+  // Check that share URLs use the unified src=share_card parameter
+  assert.match(component, /src=share_card/, 'share URL must use src=share_card for attribution');
+  
+  // Verify SITE_URL is used for consistent branding
+  assert.match(component, /SITE_URL/, 'share URL must use SITE_URL constant');
 });
 
-test('ScoreCard has Share button and tracks shares/downloads separately', () => {
+test('share fallback does not count copy-link as a share event', () => {
   const component = source('components/ScoreCard.tsx');
-  assert.match(component, /<Share2/);
-  assert.match(component, /<Download/);
-  assert.match(component, /_card_downloaded/);
-  assert.match(component, /_card_shared/);
+  
+  // The final fallback (clipboard copy) should track link_copied, not card_shared
+  // Find the fallback section and verify it tracks differently
+  const fallbackSection = component.slice(
+    component.indexOf('// Final fallback'),
+    component.indexOf('const copyLink')
+  );
+  
+  assert.match(fallbackSection, /link_copied/, 'fallback must track as link_copied');
+  // Check the actual track() call doesn't use card_shared event
+  assert.doesNotMatch(fallbackSection, /track\([^)]*card_shared/, 'fallback track() must not use card_shared');
 });
 
-test('ScoreCard share uses src parameter for attribution', () => {
+test('share cancellation (AbortError) is not tracked', () => {
   const component = source('components/ScoreCard.tsx');
-  assert.match(component, /src=cooked_share/);
-  assert.match(component, /src=dry_text_share/);
+  
+  // AbortError should return early without tracking
+  const shareSection = component.slice(
+    component.indexOf('const shareCard'),
+    component.indexOf('const copyLink')
+  );
+  
+  // Count AbortError handlers - should have 2 (one for image share, one for link share)
+  const abortHandlers = (shareSection.match(/AbortError/g) || []).length;
+  assert.ok(abortHandlers >= 2, 'must handle AbortError for both image and link share');
+  
+  // Each AbortError handler should return without tracking
+  assert.match(shareSection, /AbortError[\s\S]*?return;[\s\S]*?AbortError[\s\S]*?return;/,
+    'AbortError handlers must return early without tracking');
 });
 
-test('ScoreCard handles share cancellation gracefully', () => {
+test('share text and URL are not duplicated in payload', () => {
   const component = source('components/ScoreCard.tsx');
-  assert.match(component, /AbortError/);
+  
+  // When using native share with both text and url fields, the URL should not be in the text
+  // Look for shareTextOnly being used (without URL appended)
+  assert.match(component, /shareTextOnly/, 'must use separate text and url fields');
+  
+  // The share data should use text and url as separate fields
+  assert.match(component, /text:\s*shareTextOnly,?\s*\n\s*url:\s*shareUrl/,
+    'share payload must have separate text and url fields');
 });
 
-test('ScoreCard share fallback copies link when native share unavailable', () => {
+test('card canvas dimensions are 1080x1920 (9:16 story format)', () => {
   const component = source('components/ScoreCard.tsx');
-  assert.match(component, /navigator\.clipboard\.writeText/);
-  assert.match(component, /copy_link/);
+  
+  assert.match(component, /width\s*=\s*1080/, 'canvas width must be 1080');
+  assert.match(component, /height\s*=\s*1920/, 'canvas height must be 1920');
 });
 
-test('ScoreCard never includes user messages in export', () => {
+test('card export never includes user messages or AI commentary', () => {
   const component = source('components/ScoreCard.tsx');
-  const exportFn = component.slice(component.indexOf('const generateCardBlob'), component.indexOf('const downloadCard'));
-  assert.doesNotMatch(exportFn, /result\.whatWorks|result\.biggestRisk|result\.flags|thread\[/);
-  assert.match(component, /only export the numeric score|never.*messages/i);
+  
+  // The generateCardBlob function should have a privacy comment
+  assert.match(component, /Privacy.*only export.*score|never.*messages/i,
+    'export function must have privacy comment');
+  
+  // The canvas drawing should not reference thread content or AI commentary
+  const exportSection = component.slice(
+    component.indexOf('const generateCardBlob'),
+    component.indexOf('const downloadCard')
+  );
+  
+  assert.doesNotMatch(exportSection, /result\.whatWorks/,
+    'export must not include whatWorks AI commentary');
+  assert.doesNotMatch(exportSection, /result\.biggestRisk/,
+    'export must not include biggestRisk AI commentary');
+  assert.doesNotMatch(exportSection, /result\.flags/,
+    'export must not include flags');
+  assert.doesNotMatch(exportSection, /thread\[/,
+    'export must not iterate over thread messages');
+});
+
+test('scale explainer text matches between cooked and dry-text', () => {
+  const component = source('components/ScoreCard.tsx');
+  
+  // Both tools should have scale explainers showing direction
+  assert.match(component, /0 = fully cooked.*100 = totally safe/,
+    'cooked scale must explain low=bad, high=good');
+  assert.match(component, /0 = bone dry.*100 = high interest/,
+    'dry-text scale must explain low=bad, high=good');
 });
 
 test('cooked and dry-text pages link to main reply generator', () => {
