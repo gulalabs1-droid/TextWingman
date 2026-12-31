@@ -6,6 +6,15 @@ import { validatePreview } from '../lib/quick-reply';
 
 const family = "hey kid. it's dad. i know it's been a long time. i don't expect anything. i just wanted to say i think about you every day.";
 const drafts = [{tone:'shorter',text:'i need a little time.'},{tone:'spicier',text:'can we start with texts?'},{tone:'softer',text:'hey dad. i didn’t know you thought about me every day. i need a little time.'}];
+test('uncertainty gets a direct answer before a defensive question or bare yes',()=>{
+  const options = [
+    {tone:'shorter',text:'yeah.'},
+    {tone:'spicier',text:'why would you think that?'},
+    {tone:'softer',text:'i did, i just got nervous'},
+  ];
+  assert.equal(rankedReplies(options,"i had fun but i couldn’t tell if you did",'crush')[0].tone,'softer');
+});
+
 test('family warmth, intent and refusals take priority over brevity',()=>{
   for (const goal of ['time','reconnect',undefined] as const)
     assert.equal(rankedReplies(drafts,family,'family',goal)[0].tone,'softer');
