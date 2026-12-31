@@ -15,10 +15,13 @@ export function rankedReplies(input: unknown, message: string, context: string, 
   const options = validateQuickReplies(input);
   const safety = replySafetyInstructions(message);
   const tender = /think about you|been a long time|miss (you|u)|love you|i['’]?m sorry|thinking of you|i feel|i wish|scared|grief|passed away|your loss/i.test(message);
+  const uncertain = !safety && !goal && /\b(?:couldn['’]?t tell|can['’]?t tell|not sure (?:if|whether)|did (?:you|u) (?:even )?(?:enjoy|have fun|like))\b/i.test(message);
   const order = safety.startsWith('BOUNDARY') || goal === 'distance'
     ? [0,2,1] : tender || safety || goal || context === 'family' ? [2,0,1] : [0,2,1];
   const stock = /\b(thanks? (?:you )?for reaching out|i appreciate you reaching out|thank you for sharing|hope this finds you well)\b/i;
   const penalty = (text: string) => {
+    if (uncertain && /^(why (?:would|do) (?:you|u)|what makes you|you['’]?re overthinking|relax\b|don['’]?t worry about it)/i.test(text.trim())) return 2;
+    if (uncertain && /^(haha |lol )?(yeah|yep|sure|ok|of course|i did)[.! ]*$/i.test(text.trim())) return 1;
     if (stock.test(text)) return 3;
     if (goal === 'distance' && /\?|\b(let['’]s|call me|meet up)\b/i.test(text)) return 2;
     if (goal === 'time' && /\b(i['’]ll|i will) (call|text|reply|get back)\b/i.test(text)) return 2;

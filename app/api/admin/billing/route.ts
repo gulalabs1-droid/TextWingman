@@ -145,12 +145,13 @@ export async function GET() {
 
   try {
     const [stripeResult, monthlyPrice, weeklyPrice, annualPrice] = await Promise.all([
-      stripe.subscriptions.list({ status: 'all', limit: 100 }),
+      stripe.subscriptions.list({ status: 'all', limit: 100 }).autoPagingToArray({ limit: 10000 }),
       stripe.prices.retrieve(PRICING.monthly.priceId).catch(() => null),
       stripe.prices.retrieve(PRICING.weekly.priceId).catch(() => null),
       stripe.prices.retrieve(PRICING.annual.priceId).catch(() => null),
     ]);
-    const stripeRows = stripeResult.data;
+    if (stripeResult.length >= 10000) throw new Error('Subscription scan limit reached');
+    const stripeRows = stripeResult;
     const stripeActiveRows = stripeRows.filter(s => ['active', 'trialing'].includes(s.status));
     const stripeActiveIds = new Set(stripeActiveRows.map(s => s.id));
     const dbActiveRows = allSubs?.filter(s => ['active', 'trialing'].includes(s.status)) || [];
@@ -170,7 +171,7 @@ export async function GET() {
         return Boolean(stripeSub && dbSub.price_id && stripePriceId && dbSub.price_id !== stripePriceId);
       }).length,
       unknownActivePrices: stripeActiveRows.filter(s => !planForStripePriceId(s.items.data[0]?.price?.id)).length,
-      hasMore: stripeResult.has_more,
+      hasMore: false,
       priceConfig: {
         monthly: inspectPrice(monthlyPrice, PLAN_PRICES.monthly.amount, 'month'),
         weekly: inspectPrice(weeklyPrice, PLAN_PRICES.weekly.amount, 'week'),

@@ -220,6 +220,15 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     seven.status='complete';
     assert.equal((await unlock()).status,403);
     seven.payment_status='paid';
+    seven.metadata.user_id='someone-else';
+    assert.equal((await unlock()).status,403);
+    seven.metadata.user_id=userId;
+    seven.livemode=false;
+    assert.equal((await unlock()).status,403);
+    seven.livemode=true;
+    seven.amount_total=399;
+    assert.equal((await unlock()).status,403);
+    seven.amount_total=499;
     assert.equal((await usage()).isPro,true);
     const end=new Date((charge.created+604800)*1000).toISOString();
     assert.equal((await usage()).passExpires,end);

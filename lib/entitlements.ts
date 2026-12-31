@@ -8,7 +8,7 @@
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { isAdminEmail } from './isAdmin';
-import { readPass } from './weekend-pass';
+import { InvalidPassReference, readPass } from './weekend-pass';
 
 let supabase: SupabaseClient | null = null;
 
@@ -88,8 +88,12 @@ export async function getUserTier(userId: string, userEmail?: string, metadata?:
   }
   
   if (typeof metadata?.weekend_session === 'string' && Number(metadata.weekend_until) > Date.now()) {
-    const { expires } = await readPass(metadata.weekend_session, userId);
-    if (expires) return { tier: 'pro', source: 'stripe', isAdmin, passExpires: expires };
+    try {
+      const { expires } = await readPass(metadata.weekend_session, userId);
+      if (expires) return { tier: 'pro', source: 'stripe', isAdmin, passExpires: expires };
+    } catch (error) {
+      if (!(error instanceof InvalidPassReference)) throw error;
+    }
   }
   // Default to free
   return {

@@ -128,7 +128,7 @@ export default function BillingPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Total Subs', value: data.totalSubs, icon: CreditCard, bg: 'bg-blue-500/15', color: 'text-blue-400' },
-          { label: 'Active', value: data.activeSubs, icon: CheckCircle, bg: 'bg-green-500/15', color: 'text-green-400' },
+          { label: 'Stripe active + trialing', value: data.stripeHealth?.connected ? data.stripeHealth.activeSubs : 'Unavailable', icon: CheckCircle, bg: 'bg-green-500/15', color: 'text-green-400' },
           { label: 'Canceled', value: data.canceledSubs, icon: XCircle, bg: 'bg-red-500/15', color: 'text-red-400' },
           { label: 'Orphaned', value: data.orphaned.length, icon: AlertTriangle, bg: data.orphaned.length > 0 ? 'bg-red-500/15' : 'bg-white/[0.06]', color: data.orphaned.length > 0 ? 'text-red-400' : 'text-white/50' },
         ].map(c => (

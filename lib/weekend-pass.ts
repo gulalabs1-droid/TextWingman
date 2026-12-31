@@ -33,12 +33,14 @@ export function passExpiry(session: Stripe.Checkout.Session, uid: string, now = 
   return end > now ? new Date(end).toISOString() : null;
 }
 
+export class InvalidPassReference extends Error {}
+
 export async function readPass(id: string, uid: string) {
   const { stripe } = await import('./stripe');
   const session = await stripe.checkout.sessions.retrieve(id, {
     expand: ['line_items', 'payment_intent.latest_charge'],
   });
   if (!ownsPass(session, uid) ||
-          !session.livemode) throw new Error('Invalid pass reference');
+          !session.livemode) throw new InvalidPassReference('Invalid pass reference');
   return { session, expires: passExpiry(session, uid) };
 }
