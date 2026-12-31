@@ -61,8 +61,10 @@ export async function POST(request: Request) {
       .select('status');
     if (writeError || updated?.length !== 1) return result('Update not confirmed. Refresh billing before retrying.');
     return result('Verified cancellation synchronized. Stripe and separate entitlements were not changed.');
-  } catch {
-    return result('No confirmed update. Check the Stripe account and subscription reference.');
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'resource_missing')
+      return result('No change: subscription not found in the configured Stripe account. Verify account, live mode and original subscription ID before reconciling.');
+    return result('Update not confirmed. Refresh billing and check Stripe connectivity and database availability.');
   }
 }
 
