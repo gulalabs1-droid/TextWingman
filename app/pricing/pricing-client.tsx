@@ -97,7 +97,7 @@ export function PricingClient({ pass7Available }: { pass7Available: boolean }) {
   const handleCheckout = async (plan: PlanType, promo?: string | null, authenticated = Boolean(user)) => {
     const attribution = captureAttribution();
     const source = typeof attribution.utm_source === 'string' ? attribution.utm_source : 'direct';
-    const guest = guestEnabled && plan === 'weekend' && !authenticated;
+    const guest = guestEnabled && (plan === 'weekend' || plan === 'pass7') && !authenticated;
     
     if (!authenticated && !guest) {
       track('signup_cta_clicked', { from: 'pricing', plan, source });

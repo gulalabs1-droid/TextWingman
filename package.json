@@ -43,6 +43,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@remotion/cli": "^4.0.451",
     "@types/node": "^20.12.12",
     "@types/react": "^19.3.0",
