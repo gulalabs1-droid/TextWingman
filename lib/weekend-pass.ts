@@ -7,13 +7,14 @@ export const SEVEN_PRICE = 'price_1Uqv8BHpik4qZqqSCwUZwXHt';
 export const SEVEN_DURATION = 7 * 24 * 3600 * 1000;
 
 function ownsPass(session: Stripe.Checkout.Session, uid: string) {
-  const product = session.metadata?.product;
-  if (!uid || (product !== 'pass7' && product !== 'weekend')) return false;
+  const metadata = session.metadata;
+  const product = metadata?.product;
+  if (!uid || !metadata || (product !== 'pass7' && product !== 'weekend')) return false;
   const intent = session.payment_intent;
   // Signed-in purchase: client_reference_id and user_id both match
-  if (session.client_reference_id === uid && session.metadata.user_id === uid) return true;
+  if (session.client_reference_id === uid && metadata.user_id === uid) return true;
   // Guest purchase: client_reference_id is null, flow is guest-v1, intent has pass_owner
-  return session.client_reference_id === null && session.metadata.flow === 'guest-v1' &&
+  return session.client_reference_id === null && metadata.flow === 'guest-v1' &&
     typeof intent === 'object' && intent?.metadata?.pass_owner === uid;
 }
 

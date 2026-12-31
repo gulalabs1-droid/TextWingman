@@ -16,7 +16,8 @@ test('guestCheckout generates correct params for pass7', () => {
   assert.equal(params.metadata?.product, 'pass7');
   assert.equal(params.metadata?.flow, 'guest-v1');
   assert.equal(params.metadata?.utm_source, 'tiktok');
-  assert.ok(params.custom_text?.submit?.message?.includes('7 days'));
+  const submitText = params.custom_text?.submit;
+  assert.ok(typeof submitText === 'object' && submitText?.message?.includes('7 days'));
   assert.equal(params.success_url, 'https://example.com/pricing?pass=claim');
   assert.equal(params.cancel_url, 'https://example.com/pricing?plan=pass7');
 });
@@ -25,7 +26,8 @@ test('guestCheckout generates correct params for weekend (legacy)', () => {
   const params = guestCheckout('https://example.com', {}, 'weekend');
   assert.deepEqual(params.line_items, [{ price: PASS_PRICE, quantity: 1 }]);
   assert.equal(params.metadata?.product, 'weekend');
-  assert.ok(params.custom_text?.submit?.message?.includes('72 hours'));
+  const submitText = params.custom_text?.submit;
+  assert.ok(typeof submitText === 'object' && submitText?.message?.includes('72 hours'));
   assert.equal(params.cancel_url, 'https://example.com/pricing?plan=weekend');
 });
 
