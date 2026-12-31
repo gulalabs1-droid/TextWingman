@@ -10,7 +10,7 @@ export default function GuideCta({ guide, className, children }: {
   children: ReactNode;
 }) {
   return (
-    <Link href="/tiktok" className={className} onClick={() => track('guide_cta_click', { guide_slug: guide })}>
+    <Link href={`/?src=guide-${guide}`} className={className} onClick={() => track('guide_cta_click', { guide_slug: guide })}>
       {children}
     </Link>
   );
