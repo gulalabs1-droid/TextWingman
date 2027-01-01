@@ -6,7 +6,8 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === '/pricing') {
     const params = request.nextUrl.searchParams
     // Cookie presence only skips the shortcut; checkout still validates the user.
-    if (request.method === 'GET' && params.get('plan') === 'pass7' && params.get('start') === '1'
+    const guestPass = process.env.VERCEL_ENV === 'production' && process.env.NEXT_PUBLIC_GUEST_PASS === 'on'
+    if (!guestPass && request.method === 'GET' && params.get('plan') === 'pass7' && params.get('start') === '1'
         && !params.has('pass') && !request.cookies.getAll().some(c => /^sb-.+-auth-token(\.\d+)?$/.test(c.name))) {
       const login = new URL('/login', request.url)
       const back = new URLSearchParams({ plan: 'pass7', start: '1' })

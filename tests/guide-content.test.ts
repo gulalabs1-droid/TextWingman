@@ -7,23 +7,71 @@ import { resolve } from 'node:path';
 
 test('each published guide remains discoverable with complete article content', () => {
   assert.deepEqual(SEO_GUIDES.map(guide => guide.slug).sort(), [
-    'ask-someone-out-over-text', 'cancelled-plans-last-minute',
-    'double-texting', 'dry-texter', 'ex-texted-back', 'first-message-dating-app',
-    'goodnight-text', 'he-hasnt-texted-back', 'how-to-flirt-over-text', 'how-to-respond-to-k',
-    'how-to-respond-to-ok', 'left-on-read', 'lol-response', 'maybe-text', 'one-word-replies',
-    'reply-to-good-morning-text', 'reply-to-goodnight', 'reply-to-hey-stranger', 'reply-to-youre-cute',
-    'respond-to-hbu', 'respond-to-hey', 'respond-to-how-was-your-day', 'respond-to-i-like-you',
-    'respond-to-i-miss-you', 'respond-to-im-bored', 'respond-to-sweet-dreams', 'respond-to-whats-up',
-    'respond-to-youre-funny', 'revive-dead-conversation', 'sent-too-long-a-text', 'she-said-shes-busy',
-    'we-need-to-talk-text', 'what-does-hahaha-yeah-mean', 'what-to-say-after-first-date',
-    'what-to-say-if-she-says-haha', 'what-to-say-when-she-says-tell-me-more-about-you',
-    'what-to-say-when-she-says-we-should-hang-out-sometime', 'wyd-text',
+    'ask-someone-out-over-text',
+    'cancelled-plans-last-minute',
+    'double-texting',
+    'dry-texter',
+    'ex-texted-back',
+    'first-message-dating-app',
+    'goodnight-text',
+    'he-hasnt-texted-back',
+    'how-to-flirt-over-text',
+    'how-to-respond-to-k',
+    'how-to-respond-to-ok',
+    'left-on-read',
+    'lol-response',
+    'maybe-text',
+    'one-word-replies',
+    'reply-to-can-we-talk',
+    'reply-to-good-morning-beautiful',
+    'reply-to-good-morning-text',
+    'reply-to-goodnight',
+    'reply-to-hey-stranger',
+    'reply-to-im-fine',
+    'reply-to-nm',
+    'reply-to-what-are-you-doing',
+    'reply-to-wyd-tonight',
+    'reply-to-youre-cute',
+    'reply-when-she-says-thank-you',
+    'respond-to-gn',
+    'respond-to-hbu',
+    'respond-to-hey',
+    'respond-to-how-are-you-text',
+    'respond-to-how-was-your-day',
+    'respond-to-i-had-a-great-time',
+    'respond-to-i-like-you',
+    'respond-to-i-miss-you',
+    'respond-to-im-bored',
+    'respond-to-nice-to-meet-you',
+    'respond-to-nothing-much',
+    'respond-to-sorry-i-fell-asleep',
+    'respond-to-sup',
+    'respond-to-sweet-dreams',
+    'respond-to-what-are-you-up-to',
+    'respond-to-what-do-you-do-for-fun',
+    'respond-to-whats-up',
+    'respond-to-youre-funny',
+    'respond-when-she-says-youre-sweet',
+    'revive-dead-conversation',
+    'sent-too-long-a-text',
+    'she-said-shes-busy',
+    'she-says-she-needs-space',
+    'we-need-to-talk-text',
+    'what-does-hahaha-yeah-mean',
+    'what-to-say-after-first-date',
+    'what-to-say-if-she-says-haha',
+    'what-to-say-when-she-says-tell-me-more-about-you',
+    'what-to-say-when-she-says-we-should-hang-out-sometime',
+    'wyd-text',
   ]);
   assert.equal(new Set(SEO_GUIDES.map(guide => guide.slug)).size, SEO_GUIDES.length);
   for (const guide of SEO_GUIDES) {
     assert.equal(getGuideBySlug(guide.slug), guide);
     assert.ok(guide.title && guide.metaTitle && guide.metaDescription && guide.theirMessage);
-    assert.equal(guide.goodReplies.length, 3);
+    assert.ok(guide.goodReplies.length >= 3, guide.slug);
+    for (const reply of guide.goodReplies) {
+      assert.ok(reply.text.trim() && reply.tone.trim() && reply.why.trim(), guide.slug);
+    }
     assert.ok(guide.tips.length > 0);
   }
   assert.equal(getGuideBySlug('not-a-guide'), undefined);
