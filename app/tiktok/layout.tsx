@@ -5,7 +5,7 @@ const landingUrl = `${SITE_URL}/tiktok`;
 
 export const metadata: Metadata = {
   title: 'Text Wingman | Turn Their Text Into Your Best Reply',
-  description: 'Paste their message and try 3 free replies per 24 hours. Edit and copy it, then save the conversation free. No account or card needed to try.',
+  description: 'Paste their message and try free 3 times per 24 hours. Edit and copy your reply, then save the conversation free. No account or card needed.',
   metadataBase: new URL(SITE_URL),
   alternates: { canonical: landingUrl },
   openGraph: {
