@@ -54,6 +54,7 @@
     "http-proxy": "^1.18.1",
     "playwright": "^1.66.1",
     "postcss": "^8.4.38",
+    "puppeteer": "^26.3.0",
     "remotion": "^4.0.451",
     "tailwindcss": "^3.4.3",
     "tsx": "^4.21.0",
