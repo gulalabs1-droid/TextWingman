@@ -32,7 +32,8 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
   const guestPass7 = {id:'cs_guest_pass7', url:'https://checkout.stripe.com/pass7-guest', livemode:true,
     mode:'payment', status:'open', payment_status:'unpaid', amount_total:499, currency:'usd',
     client_reference_id:null, metadata:{product:'pass7', flow:'guest-v1'}, customer_details:{email:user.email},
-    line_items:{has_more:false,data:[{price:{id:'price_1Uqv8BHpik4qZqqSCwUZwXHt'},quantity:1}]},payment_intent:intent};
+    line_items:{has_more:false,data:[{price:{id:'price_1Uqv8BHpik4qZqqSCwUZwXHt'},quantity:1}]},
+    payment_intent:{...intent,id:'pi_guest7',metadata:{pass_owner:''},latest_charge:{...charge,amount_captured:499}}};
   const seven = {...guest,id:'cs_seven',amount_total:499,expires_at:charge.created+3600,client_reference_id:userId,
     metadata:{product:'pass7',user_id:userId},payment_intent:{...intent,latest_charge:{...charge,amount_captured:499}},
     line_items:{has_more:false,data:[{price:{id:'price_1Uqv8BHpik4qZqqSCwUZwXHt'},quantity:1}]}};
@@ -65,7 +66,11 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
           return send(res,200,guest);
         }
         if (url.pathname === '/stripe/v1/checkout/sessions' && url.searchParams.get('customer_details[email]') === user.email)
-          return send(res,200,{object:'list',data:[guest],has_more:false});
+          return send(res,200,{object:'list',data:[guestPass7,guest].filter(s=>s.status==='complete'),has_more:false});
+        if (url.pathname === '/stripe/v1/payment_intents/pi_guest7') {
+          guestPass7.payment_intent.metadata.pass_owner = new URLSearchParams(await readBody(req)).get('metadata[pass_owner]') || '';
+          return send(res,200,guestPass7.payment_intent);
+        }
         if (url.pathname === '/stripe/v1/checkout/sessions/cs_guest') return send(res,200,guest);
         if (url.pathname === '/stripe/v1/payment_intents/pi_guest') {
           intent.metadata.pass_owner = new URLSearchParams(await readBody(req)).get('metadata[pass_owner]') || '';
@@ -203,6 +208,25 @@ test('checkout is protected and chat deletion stays scoped to the signed-in user
     const guestPass7Result = await checkout(guestPass7Attempt, false);
     assert.equal(guestPass7Result.status, 200, 'Guest pass7 checkout should work');
     assert.equal((await guestPass7Result.json()).url, guestPass7.url, 'Guest pass7 should return Stripe checkout URL');
+    guestPass7.status='complete';
+    assert.equal((await claim()).status,404);
+    guestPass7.payment_status='paid';
+    guestPass7.customer_details.email='wrong@example.invalid';
+    assert.equal((await claim()).status,404);
+    assert.equal(guestPass7.payment_intent.metadata.pass_owner,'');
+    guestPass7.customer_details.email=user.email;
+    assert.equal((await claim()).status,503);
+    assert.equal(guestPass7.payment_intent.metadata.pass_owner,userId);
+    failSave=false;
+    assert.equal((await claim()).status,200);
+    assert.equal((await usage()).isPro,true);
+    assert.equal((await usage()).passExpires,new Date((charge.created+604800)*1000).toISOString());
+    assert.deepEqual(await (await unlock()).json(),{replies:drafts});
+    guestPass7.payment_intent.latest_charge.amount_refunded=499;
+    assert.equal((await unlock()).status,403);
+    assert.equal((await claim()).status,404);
+    user.app_metadata={};
+    failSave=true;
     // Guest weekend checkout still works
     assert.equal((await (await checkout(attempt,false)).json()).url,guest.url);
     assert.equal((await claim()).status,404);
