@@ -5,9 +5,17 @@ import { NextResponse } from 'next/server'
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === '/pricing') {
     const params = request.nextUrl.searchParams
-    // Cookie presence only skips the shortcut; checkout still validates the user.
+    const guestPlan = params.get('plan')
+    const isGuestCheckout = (guestPlan === 'pass7' || guestPlan === 'weekend') && params.get('start') === '1'
+    const hasAuthCookie = request.cookies.getAll().some(c => /^sb-.+-auth-token(\.\d+)?$/.test(c.name))
+    // When guest checkout is enabled, let unauthenticated users through to the pricing page
+    // so the checkout API can create a guest Stripe session.
+    if (process.env.NEXT_PUBLIC_GUEST_PASS === 'on' && isGuestCheckout && !hasAuthCookie) {
+      return NextResponse.next()
+    }
+    // When guest checkout is off (or user is signed in), redirect to login for pass7 auto-start
     if (request.method === 'GET' && params.get('plan') === 'pass7' && params.get('start') === '1'
-        && !params.has('pass') && !request.cookies.getAll().some(c => /^sb-.+-auth-token(\.\d+)?$/.test(c.name))) {
+        && !params.has('pass') && !hasAuthCookie) {
       const login = new URL('/login', request.url)
       const back = new URLSearchParams({ plan: 'pass7', start: '1' })
       for (const key of ['promo','utm_source','utm_medium','utm_campaign','utm_content','utm_term','video_id','src']) {
