@@ -18,6 +18,7 @@ const CLIENT_EVENT_ALIASES: Record<string, string> = {
   reply_requested: 'reply_request',
   reply_generated: 'reply_success',
   reply_succeeded: 'reply_success',
+  reply_received: 'reply_success',
   reply_generation_failed: 'reply_error',
   reply_failed: 'reply_error',
   reply_selected: 'reply_selected',

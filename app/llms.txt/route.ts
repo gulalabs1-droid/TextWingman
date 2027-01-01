@@ -8,7 +8,7 @@ Text Wingman helps you figure out what to say next when texting someone you like
 
 ## Free offer
 
-3 free replies a day, no signup required.
+3 free tries a day, no signup required. Your top reply is free; unlock all 3 with Pro.
 
 ## Pricing
 

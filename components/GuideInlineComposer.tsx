@@ -198,7 +198,7 @@ export default function GuideInlineComposer({ guideSlug, theirMessage, placement
     <div className={styles.composer}>
       <div className={styles.header}>
         <h3 className={styles.heading}>Got a text like this?</h3>
-        <p className={styles.subheading}>Paste it below and get {FREE_REPLY_LIMIT} kind replies free.</p>
+        <p className={styles.subheading}>Paste it below and get a kind reply, free.</p>
       </div>
 
       <div className={styles.inputArea}>
